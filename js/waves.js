@@ -17,11 +17,23 @@
   const makeBot = (level, o) => ({ side: 1, kind: 'bot', stats: botStats(level), skill: botSkill(level), ...o });
 
   // Waves: 1 bot, 1 stronger bot, then 2, 3, 4, ...
-  const waveCount = n => (n <= 2 ? 1 : n - 1);
+  // Every 5th wave is a boss with a few helpers.
+  const BOSSES = [
+    { boss: 'frosty', title: 'Big Frosty', moves: ['fan', 'giant'] },
+    { boss: 'yeti', title: 'The Yeti', moves: ['slam', 'rain', 'giant'] },
+    { boss: 'king', title: 'The Ice King', moves: ['rain', 'summon', 'fan'] },
+  ];
+  const bossFor = n => (n % 5 ? null : BOSSES[(n / 5 - 1) % BOSSES.length]);
+  const waveCount = n => (bossFor(n) ? 1 + n / 5 : n <= 2 ? 1 : n - 1);
   const waveLevel = n => 1 - Math.pow(0.88, n - 1); // always climbs, never quite maxes out
   function waveSpec(n) {
-    const bots = [];
-    for (let i = 0; i < waveCount(n); i++) {
+    const bots = [], boss = bossFor(n);
+    if (boss) {
+      const round = n / 5;
+      bots.push({ side: 1, kind: 'bot', ...boss, hearts: 4 + round * 4, stats: { speed: 105 + round * 12 }, skill: { pause: Math.max(0.8, 2.4 - round * 0.25) }, minion: makeBot(waveLevel(n) * 0.8), y: 400 });
+    }
+    while (bots.length < waveCount(n)) {
+      const i = bots.length;
       const helmet = n >= 5 && i % 4 === 0; // helmets take two hits
       bots.push(makeBot(waveLevel(n), { helmet, hearts: helmet ? 2 : 1 }));
     }
@@ -32,6 +44,18 @@
   const add = (k, n) => s => { s[k] += n; };
   const sec = v => `${v.toFixed(v < 1 ? 2 : 1)}s`, part = (v, base) => `${Math.round((v / base) * 100)}%`;
   const CARDS = [
+    { id: 'cookie', kind: 'health', stat: 'A heart every', show: s => (s.snackEvery ? `${s.snackEvery} hits` : 'never'), name: 'Cookie break', text: 'Knock out bots to win back hearts', max: 3, apply: s => { s.snackEvery = s.snackEvery ? s.snackEvery - 2 : 8; } },
+    { id: 'coat', kind: 'health', stat: 'Safe after a hit', show: s => sec(s.safe), name: 'Puffy coat', text: 'Stay safe longer after you get hit', max: 3, apply: add('safe', 0.6) },
+    { id: 'magnet', kind: 'snow', stat: 'Snowballs per dive', show: s => String(s.diveScoop), name: 'Belly scoop', text: 'Diving picks up snowballs', max: 3, apply: add('diveScoop', 1) },
+    { id: 'diveBomb', kind: 'dash', stat: 'Snowballs per dive', show: s => String(s.diveBalls), name: 'Dive bomb', text: 'Landing a dive throws snowballs at the bots', max: 3, apply: add('diveBalls', 2) },
+    { id: 'hard', kind: 'throw', stat: 'Wall damage', show: s => String(s.wallDmg), name: 'Hard snow', text: 'Smash through walls and hideouts', max: 2, apply: add('wallDmg', 1) },
+    { id: 'early', kind: 'shovel', stat: 'Pile at the start', show: s => String(s.startPile), name: 'Early digger', text: 'Start every wave with a snow pile', max: 2, apply: add('startPile', 5) },
+    // Gold cards: only after beating a boss.
+    { id: 'homing', kind: 'gold', stat: 'Steering', show: s => String(s.homing), name: 'Smart snow', text: 'Your snowballs steer toward bots', max: 3, apply: add('homing', 1) },
+    { id: 'power', kind: 'gold', stat: 'Hearts per hit', show: s => String(s.dmg), name: 'Power pitch', text: 'Your snowballs hit harder', max: 2, apply: add('dmg', 1) },
+    { id: 'bomb', kind: 'gold', stat: 'Pieces', show: s => String(s.bomb ? 2 + s.bomb * 3 : 0), name: 'Snow bomb', text: 'Your snowballs burst into little ones', max: 2, apply: add('bomb', 1) },
+    { id: 'bubble', kind: 'gold', stat: 'Free hits per wave', show: s => String(s.shield), name: 'Ice bubble', text: 'Blocks the first hit of every wave', max: 3, apply: add('shield', 1) },
+    { id: 'buddy', kind: 'gold', stat: 'Helpers', show: s => String(s.buddies), name: 'Snow buddy', text: 'A friendly bot fights next to you', max: 2, apply: add('buddies', 1) },
     { id: 'dashCd', kind: 'dash', stat: 'Dive every', show: s => sec(s.dashCd), name: 'Quick feet', text: 'Dive again sooner, get up faster', max: 4, apply: s => { s.dashCd *= 0.75; s.getUp *= 0.75; } },
     { id: 'dashLen', kind: 'dash', stat: 'Dive distance', show: (s, b) => part(s.dashSpeed, b.dashSpeed), name: 'Long slide', text: 'Dive 20% farther', max: 3, apply: pct('dashSpeed', 1.2) },
     { id: 'scoop', kind: 'snow', stat: 'Per snowball', show: s => sec(s.scoop), name: 'Fast mittens', text: 'Pick up snowballs 30% faster', max: 4, apply: s => { s.scoop *= 0.7; s.pileScoop *= 0.7; } },
@@ -44,14 +68,16 @@
     { id: 'regen', kind: 'health', stat: 'New heart every', show: s => sec(s.regen), name: 'Warm scarf', text: 'Hearts come back 30% faster', max: 3, apply: pct('regen', 0.7) },
     { id: 'split', kind: 'throw', stat: 'Per throw', show: s => String(1 + 2 * s.split), name: 'Triple throw', text: 'Throw a spread: 2 more snowballs each time', max: 2, apply: add('split', 1) },
     { id: 'giant', kind: 'throw', stat: 'Giant throws', show: s => (s.giantEvery ? `every ${s.giantEvery}th` : 'none'), name: 'Snow boulder', text: 'Some of your throws turn into giant snowballs', max: 2, apply: s => { s.giantEvery = s.giantEvery ? 4 : 6; } },
-    { id: 'wall', kind: 'shovel', stat: 'Hits to break', show: s => String(s.wallHp), name: 'Ice bricks', text: 'Walls take 2 more hits', max: 3, apply: add('wallHp', 2) },
+    { id: 'wall', kind: 'shovel', stat: 'Hits per brick', show: s => String(s.wallHp), name: 'Ice bricks', text: 'The bricks in your walls get tougher', max: 3, apply: add('wallHp', 1) },
     { id: 'dig', kind: 'shovel', stat: 'Wall every', show: s => sec(s.wallCd), name: 'Mega shovel', text: 'Walls and piles 35% faster', max: 3, apply: s => { s.dig *= 0.65; s.wallCd *= 0.65; } },
   ];
 
   // levels: {cardId: timesTaken}
-  function drawCards(levels, rng, n) {
-    const pool = CARDS.filter(c => (levels[c.id] || 0) < c.max), out = [];
-    while (pool.length && out.length < n) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  function drawCards(levels, rng, n, gold = false) {
+    const free = CARDS.filter(c => (levels[c.id] || 0) < c.max), out = [];
+    const pools = [free.filter(c => c.kind !== 'gold')];
+    if (gold) pools.unshift(free.filter(c => c.kind === 'gold'));
+    for (const pool of pools) while (pool.length && out.length < n) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     return out;
   }
   function statsFor(base, levels) {
@@ -60,6 +86,6 @@
     return s;
   }
 
-  const api = { botSkill, botStats, makeBot, waveCount, waveLevel, waveSpec, CARDS, drawCards, statsFor };
+  const api = { botSkill, botStats, makeBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Waves = api;
 })(this);

@@ -17,3 +17,8 @@ Hold throw = farther. Dash cannot be hit. Pick 1 of 3 cards. Chaos: giant snowba
 **Approaches considered:** plain browser canvas (picked: opens by double click, nothing to install);
 a game library such as Phaser (more than needed); a downloadable engine game (harder to share and to put online).
 The rules live apart from drawing and take plain inputs, so an online server can run them later.
+
+**Added later (asked for):** pixel art with four-way characters; the dash is a belly dive with a moment to get up;
+new menus and cards; boss waves; more cards; 3 maps with hideouts; walls that lose a bite where they are hit.
+Our calls: a boss every 5th wave (Big Frosty, The Yeti, The Ice King), gold cards only from bosses, solo changes map
+after each boss, hideouts can be destroyed too so nobody can hide forever.

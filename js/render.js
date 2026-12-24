@@ -8,6 +8,14 @@
     { c: '#e63b2e', d: '#a81f22', s: '#ffd23f' },
     { c: '#3568ea', d: '#1c3c9e', s: '#ff9ec4' },
   ];
+  const THEMES = {
+    camp: { ground: '#f7f9ff', soft: '#dde3fb', shade: '#b4bdf0', hill: '#ffffff' },
+    lake: { ground: '#eaf6ff', soft: '#cbe6f7', shade: '#9cc4e6', hill: '#f8fdff' },
+    village: { ground: '#f3e6f6', soft: '#dfcbec', shade: '#b79fd6', hill: '#fdf4fb' }, // sunset
+  };
+  const STUFF = { // top light, top dark, front, damaged
+    snow: ['#ffffff', '#e2e8ff', '#8f9ee0', '#c3cdf5'], ice: ['#d3f3fd', '#a5e3f4', '#4fa9cf', '#7cc8e4'], wood: ['#b87a48', '#96602f', '#5b3524', '#7a4a2a'],
+  };
   const COMMON = { w: '#ffffff', f: '#f6c9a4', b: '#f08f86', e: INK, h: '#6b3f2a', k: '#3a2a35', m: '#3a2a35', g: '#aab6d3', G: '#68738f', n: '#8a5a34' };
   const calm = root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const r0 = Math.round;
@@ -76,14 +84,41 @@
     }
   }
 
-  function paintField(w) {
+  // Scenery along the top edge. It is only decoration.
+  function tent(c, x, y) {
+    blob(c, x, y, 15, 2, SHADE);
+    for (let j = 0; j < 15; j++) { const q = r0((15 - j) * 0.85); rect(c, x - q - 1, y - j, q * 2 + 3, 1, INK); rect(c, x - q, y - j, q, 1, '#ff8a1f'); rect(c, x, y - j, q + 1, 1, '#c95f10'); if (j < 9) rect(c, x - r0((9 - j) / 2.5), y - j, r0((9 - j) / 1.3) + 1, 1, INK); }
+    rect(c, x - 5, y - 14, 10, 1, '#fff'); rect(c, x - 3, y - 15, 6, 1, '#fff');
+  }
+  function fire(c, x, y) {
+    blob(c, x, y, 6, 1, '#ffe2b0'); rect(c, x - 4, y - 1, 9, 2, '#5b3524');
+    rect(c, x - 2, y - 5, 5, 4, '#ff8a1f'); rect(c, x - 1, y - 7, 2, 3, '#ff8a1f'); rect(c, x - 1, y - 4, 3, 3, '#ffd23f');
+  }
+  function igloo(c, x, y) {
+    blob(c, x + 2, y, 17, 2, SHADE);
+    for (let j = 0; j < 13; j++) { const q = r0(15 * Math.sqrt(1 - (j / 13) ** 2)); rect(c, x - q - 1, y - j, q * 2 + 3, 1, INK); rect(c, x - q, y - j, q * 2 + 1, 1, j % 4 === 3 ? '#a9c4ec' : '#fff'); if (j % 4 !== 3) for (let k = -14 + (Math.floor(j / 4) % 2) * 4; k < q; k += 8) if (k > -q) rect(c, x + k, y - j, 1, 1, '#a9c4ec'); }
+    rect(c, x - 5, y - 7, 11, 8, INK); rect(c, x - 4, y - 8, 9, 1, INK); rect(c, x - 3, y - 5, 7, 6, '#2f4d8a'); rect(c, x - 2, y - 14, 5, 1, INK);
+  }
+  function cabin(c, x, y, wall) {
+    blob(c, x + 2, y, 20, 2, SHADE);
+    rect(c, x + 7, y - 25, 6, 8, INK); rect(c, x + 8, y - 24, 4, 7, '#8a4a3a'); rect(c, x + 7, y - 26, 6, 2, '#fff');
+    rect(c, x - 16, y - 12, 33, 13, INK);
+    for (let j = 0; j < 11; j++) rect(c, x - 15, y - 11 + j, 31, 1, j % 3 === 2 ? '#5b3524' : wall);
+    for (let j = 0; j < 9; j++) rect(c, x - 19 + j, y - 13 - j, 39 - j * 2, 2, INK);
+    for (let j = 0; j < 9; j++) { rect(c, x - 18 + j, y - 13 - j, 37 - j * 2, 1, j < 2 ? '#dfcbec' : '#fff'); }
+    for (const k of [-11, 7]) { rect(c, x + k - 1, y - 9, 7, 6, INK); rect(c, x + k, y - 8, 5, 4, '#ffd23f'); rect(c, x + k + 2, y - 8, 1, 4, '#b06a10'); }
+    rect(c, x - 3, y - 9, 7, 10, INK); rect(c, x - 2, y - 8, 5, 9, '#a81f22'); rect(c, x + 1, y - 4, 1, 1, '#ffd23f');
+  }
+
+  function paintField(w, map) {
+    const T = THEMES[map?.id] || THEMES.camp, SOFT = T.soft, SHADE = T.shade;
     bg = layer(); marks = layer(); mg = marks.getContext('2d');
-    const c = bg.getContext('2d'), rnd = S.makeRng(Math.floor(w.rng() * 1e9));
-    rect(c, 0, 0, LW, LH, '#f7f9ff');
+    const c = bg.getContext('2d'), rnd = S.makeRng(map ? map.name.length * 77 : 5);
+    rect(c, 0, 0, LW, LH, T.ground);
     for (let y = 20; y < 62; y++) for (let x = 0; x < LW; x++) if ((x * 7 + y * 13) % 11 < (62 - y) / 6 && (x + y) % 2) rect(c, x, y, 1, 1, SOFT); // dithered shade by the trees
     for (let i = 0; i < 24; i++) {
       const x = rnd() * LW, y = 32 + rnd() * 144, r = 8 + rnd() * 16;
-      blob(c, x, y + 1, r, 2, SOFT); blob(c, x, y, r, 2, '#fff');
+      blob(c, x, y + 1, r, 2, SOFT); blob(c, x, y, r, 2, T.hill);
     }
     for (let i = 0; i < 130; i++) rect(c, rnd() * LW, 32 + rnd() * 148, 1 + (rnd() < 0.3), 1, rnd() < 0.5 ? SHADE : SOFT);
     for (const i of w.ice) {
@@ -102,13 +137,24 @@
     rect(c, 0, 0, LW, 9, '#0f3d37');
     for (let x = -2; x < LW + 8; x += 11) pine(c, x + rnd() * 4, 14 + rnd() * 2, 18 + rnd() * 3);
     for (let x = 3; x < LW + 8; x += 21) pine(c, x + rnd() * 7, 20 + rnd() * 1.5, 22 + rnd() * 4);
+    if (map?.id === 'camp') { tent(c, 62, 22); fire(c, 88, 23); tent(c, 250, 22); }
+    if (map?.id === 'lake') { igloo(c, 70, 22); igloo(c, 236, 22); igloo(c, 274, 21); }
+    if (map?.id === 'village') { cabin(c, 46, 22, '#a8693c'); cabin(c, 104, 21, '#8f5a2c'); cabin(c, 212, 21, '#8f5a2c'); cabin(c, 272, 22, '#a8693c'); }
   }
 
   function init(canvas) {
     cv = canvas; out = cv.getContext('2d'); low = layer(); g = low.getContext('2d');
     for (let i = 0; i < 110; i++) snow.push({ x: Math.random() * LW, y: Math.random() * LH, s: Math.random() < 0.25 ? 2 : 1, v: 6 + Math.random() * 12 });
   }
-  function reset(w) { bits = []; floats = []; shake = 0; anim = new Map(); paintField(w); }
+  function reset(w, map) { bits = []; floats = []; shake = 0; anim = new Map(); paintField(w, map); }
+  // Little picture of a map for the menu.
+  function preview(map) {
+    const w = S.createWorld({ rule: 'duel', chaos: false, map, players: [] }), keep = [bg, marks, mg, g], c = layer();
+    paintField(w, map); g = c.getContext('2d'); g.drawImage(bg, 0, 0);
+    w.walls.flatMap(wallRows).sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
+    [bg, marks, mg, g] = keep;
+    return c.toDataURL();
+  }
 
   function puff(x, y, n, pow, col = '#fff') {
     for (let i = 0; i < n && bits.length < 500; i++) {
@@ -125,11 +171,14 @@
   function event(e) {
     switch (e.type) {
       case 'splat': puff(e.x, e.y, e.giant ? 34 : 9, e.giant ? 240 : 110, SHADE); mark(e.x, e.y, e.giant ? 32 : 11); if (e.giant) shake = Math.max(shake, 9); break;
+      case 'shield': puff(e.x, e.y, 22, 170, '#6cc4e4'); say(e.x, e.y - 72, 'Blocked!'); break;
+      case 'roar': say(e.x, e.y - 150, pick(['GRRR!', 'RAAH!', 'BRRR!']), '#a81f22'); break;
+      case 'slam': puff(e.x, e.y + 30, 24, 200, SHADE); shake = Math.max(shake, 10); break;
       case 'hit': puff(e.x, e.y, 20, 190, SHADE); shake = Math.max(shake, 9); say(e.x, e.y - 72, pick(['Oof!', 'Ow!', 'Brrr!']), '#a81f22'); break;
       case 'knock': puff(e.x, e.y, 38, 260, SHADE); mark(e.x, e.y + 10, 26); shake = Math.max(shake, 15); say(e.x, e.y - 72, pick(['BONK!', 'SPLAT!', 'POW!', 'FWUMP!']), '#a81f22'); break;
       case 'wall': puff(e.x, e.y + 26, 12, 90, SHADE); break;
-      case 'crack': puff(e.x, e.y, 9, 120, '#7fc4e4'); break;
-      case 'break': puff(e.x, e.y, 28, 190, '#7fc4e4'); shake = Math.max(shake, 6); break;
+      case 'crack': puff(e.x, e.y, 12, 130, STUFF[e.mat][2]); break;
+      case 'break': puff(e.x, e.y, 28, 190, STUFF[e.mat][2]); shake = Math.max(shake, 6); break;
       case 'dig': puff(e.x, e.y, 5, 80, SHADE); break;
       case 'dash': puff(e.x, e.y + 14, 10, 90, SHADE); break;
       case 'flop': puff(e.x, e.y + 14, 16, 130, SHADE); mark(e.x, e.y + 16, 24); break;
@@ -170,6 +219,7 @@
   }
 
   function person(p, dt) {
+    if (p.boss) return boss(p, dt);
     let a = anim.get(p.id); if (!a) anim.set(p.id, a = { step: 0, look: p.side ? 'left' : 'right' });
     const flat = p.down || p.out, moving = !flat && Math.hypot(p.vx, p.vy) > 25;
     if (!flat) lookFor(a, p);
@@ -215,6 +265,7 @@
     } else if (p.action === 'scoop') { const k = Math.floor(t * 8) % 2; rect(g, x + lead * 6, y - 1 - k * 2, 2, 2, '#fff'); rect(g, x + lead * 8, y - 3 + k * 2, 1, 1, SHADE); }
     g.globalAlpha = 1;
 
+    if (p.shield > 0) { const q = Math.floor(t * 4) % 2; for (let i = 0; i < 28; i++) { const v = i / 28 * Math.PI * 2; rect(g, x + Math.cos(v) * 12, y - 8 + Math.sin(v) * 13, 1, 1, (i + q) % 4 ? '#6cc4e4' : '#fff'); } }
     if (p.kind === 'human') { // snowballs left, then dash
       const n = p.stats.pocket, left = x - r0((n * 3 - 1) / 2);
       rect(g, left - 1, y + 3, n * 3 + 1, 4, '#5663b0');
@@ -226,15 +277,72 @@
     if (p.name) label(p.x, p.y - (p.charging ? 80 : 66), p.name, 20, TEAM[p.side].d);
   }
 
-  function wallAt(o) {
-    const x = r0(o.x / PX), top = r0((o.y - o.hh) / PX) - 2, hurt = Math.ceil((1 - o.hp / o.max) * 5);
-    rect(g, x + 3, top + 20, 7, 3, SHADE); rect(g, x - 5, top - 1, 10, 24, INK);
-    for (let i = 0; i < 4; i++) {
-      const y = top + i * 5 + (i > 1 ? 1 : 0), h = 5 + (i % 2);
-      rect(g, x - 4, y, 8, h, '#6cc4e4'); rect(g, x - 4, y, 8, h - 1, '#c9eefb'); rect(g, x - 3, y + 1, 3, 1, '#fff');
-    }
-    for (let i = 0; i < hurt; i++) { const y = top + 2 + i * 4, k = i % 2 ? 2 : -3; rect(g, x + k, y, 1, 2, '#2f7fae'); rect(g, x + k + 1, y + 1, 1, 2, '#2f7fae'); rect(g, x + k, y + 3, 1, 1, '#2f7fae'); }
+  // Walls are drawn row by row, so you can stand inside a hideout. Each brick is 2x2 art pixels plus some height.
+  function wallRows(o) {
+    const left = r0((o.x - o.hw) / PX), top = r0((o.y - o.hh) / PX), look = STUFF[o.mat], has = (c, r) => c >= 0 && r >= 0 && c < o.cols && r < o.rows && o.bricks[r * o.cols + c] > 0;
+    return Array.from({ length: o.rows }, (_, r) => [o.y - o.hh + r * S.BRICK - 14, () => {
+      const y = top + r * 2 - 3;
+      for (let c = 0; c < o.cols; c++) {
+        if (!has(c, r)) continue;
+        const x = left + c * 2, i = r * o.cols + c, open = !has(c, r + 1);
+        if (open) rect(g, x + 1, y + 5, 3, 2, SHADE);
+        const light = o.mat === 'wood' ? r % 2 : (Math.floor(r / 2) + Math.floor((c + (Math.floor(r / 2) % 2)) / 2)) % 2;
+        rect(g, x, y, 2, 2, o.bricks[i] < o.tough ? look[3] : look[light ? 1 : 0]);
+        if (open) { rect(g, x, y + 2, 2, 3, look[2]); rect(g, x, y + 5, 2, 1, INK); }
+        const h = open ? 6 : 2;
+        if (!has(c, r - 1)) rect(g, x, y - 1, 2, 1, INK);
+        if (!has(c - 1, r)) rect(g, x - 1, y, 1, h, INK);
+        if (!has(c + 1, r)) rect(g, x + 2, y, 1, h, INK);
+      }
+    }]);
   }
+
+  // Bosses are painted onto their own little canvas so they can squash and flash.
+  const bossPic = document.createElement('canvas'); bossPic.width = 48; bossPic.height = 48;
+  const bg2 = bossPic.getContext('2d');
+  function drawBoss(p, step, angry, up) {
+    const c = bg2, B = (x, y, rx, ry, col) => { blob(c, x, y, rx + 1, ry + 1, INK); blob(c, x, y, rx, ry, col); }, R = (x, y, w, h, col) => rect(c, x, y, w, h, col), O = (x, y, w, h, col) => { R(x - 1, y - 1, w + 2, h + 2, INK); R(x, y, w, h, col); };
+    c.clearRect(0, 0, 48, 48);
+    const eye = angry ? '#ff2a1f' : INK, arm = up ? -9 : 0; // faces left
+    if (p.boss === 'frosty') {
+      for (const [x, d] of [[9, -1], [39, 1]]) for (let i = 0; i < 9; i++) R(x + d * i * 0.8, 28 - i * (up ? 1.6 : 0.5), 2, 2, '#5b3524');
+      B(24, 37, 14, 9, '#fff'); blob(c, 28, 40, 9, 5, SOFT); B(24, 25, 10, 8, '#fff'); blob(c, 27, 27, 6, 4, SOFT);
+      R(15, 19, 19, 3, '#e63b2e'); R(28, 21, 4, 8, '#a81f22');
+      B(24, 13, 8, 7, '#fff'); O(17, 3, 15, 3, '#34335a'); O(19, -3, 11, 7, '#34335a'); R(19, 2, 11, 2, '#e63b2e');
+      R(18, 11, 3, 3, eye); R(25, 11, 3, 3, eye); R(17, 9, 4, 1, INK); R(25, 9, 4, 1, INK);
+      R(12, 14, 9, 2, '#ff8a1f'); R(18, 17, 8, 1, INK); for (const y of [25, 30, 35, 40]) R(20, y, 2, 2, INK);
+    } else if (p.boss === 'yeti') {
+      O(13 + step, 40, 9, 5, '#8fb4e8'); O(27 - step, 40, 9, 5, '#8fb4e8');
+      B(24, 29, 15, 13, '#dbe9ff'); blob(c, 28, 32, 10, 8, '#b5cdf5'); blob(c, 22, 31, 8, 8, '#f4f9ff');
+      for (const x of [6, 36]) { O(x, 24 + arm, 6, 15, '#dbe9ff'); O(x, 38 + arm, 6, 4, '#5f86c9'); }
+      B(23, 14, 11, 9, '#dbe9ff'); blob(c, 21, 15, 8, 6, '#6f97dc');
+      for (const x of [10, 32]) { R(x, 1, 4, 8, INK); R(x + 1, 2, 2, 7, '#ffe9b8'); }
+      R(16, 12, 3, 3, '#fff'); R(24, 12, 3, 3, '#fff'); R(16, 13, 2, 2, eye); R(24, 13, 2, 2, eye); R(15, 10, 5, 1, INK); R(23, 10, 5, 1, INK);
+      R(16, 18, 11, 3, INK); R(17, 18, 2, 2, '#fff'); R(24, 18, 2, 2, '#fff');
+      for (const [x, y] of [[14, 33], [20, 37], [30, 35], [33, 27], [18, 27]]) R(x, y, 3, 1, '#8fb4e8');
+    } else {
+      for (let j = 0; j < 24; j++) { const q = 8 + r0(j * 0.36); R(24 - q - 1, 21 + j, q * 2 + 3, 1, INK); R(24 - q, 21 + j, q * 2 + 1, 1, '#4456c9'); R(26, 21 + j, q - 2, 1, '#2f3d9c'); }
+      R(22, 22, 4, 22, '#c9eefb'); R(8, 43, 33, 3, '#fff'); R(8, 46, 33, 1, INK); B(24, 23, 11, 3, '#fff');
+      for (const x of [8, 35]) O(x, 25 + arm, 5, 10, '#4456c9');
+      O(6, 7 + arm, 2, 34, '#6cc4e4'); O(3, 2 + arm, 8, 7, '#c9eefb'); R(5, 3 + arm, 2, 3, '#fff');
+      B(24, 14, 8, 7, '#a9d4f5'); for (let j = 0; j < 9; j++) R(17 + j * 0.6, 17 + j, 13 - j * 1.3, 1, '#fff');
+      R(18, 13, 3, 2, eye); R(25, 13, 3, 2, eye); R(17, 11, 4, 1, '#fff'); R(25, 11, 4, 1, '#fff');
+      O(16, 5, 17, 4, '#ffd23f'); for (const x of [16, 23, 30]) O(x, 1, 3, 5, '#ffd23f'); R(23, 6, 3, 2, '#e63b2e');
+    }
+  }
+  function boss(p, dt) {
+    let a = anim.get(p.id); if (!a) anim.set(p.id, a = { step: 0 });
+    const moving = Math.hypot(p.vx, p.vy) > 20; a.step += moving ? dt * 5 : 0;
+    const x = r0(p.x / PX), y = r0((p.y + 44) / PX), wind = p.cast ? 1 - p.castT / S.WINDUP : 0, hop = moving ? Math.floor(a.step) % 2 : 0;
+    drawBoss(p, hop ? 1 : -1, p.hearts <= p.full / 2, wind > 0);
+    if (p.inv > 0.12 && !p.out) { bg2.globalCompositeOperation = 'source-atop'; rect(bg2, 0, 0, 48, 48, '#ff8d80'); bg2.globalCompositeOperation = 'source-over'; }
+    const melt = p.out ? Math.min(1, (p.gone || 0) / 1.3) : 0, h = r0(48 * (1 - melt * 0.9)) - (wind > 0 && wind < 0.5 ? 3 : 0), wide = 48 + r0(melt * 14);
+    blob(g, x + 2, y, 16 + melt * 6, 3, SHADE);
+    const wob = wind > 0.5 && !calm?.matches ? Math.floor(t * 30) % 2 : 0;
+    g.save(); g.translate(x + wob, y - h + 1 - hop); if (Math.cos(p.face) > 0) g.scale(-1, 1); g.drawImage(bossPic, -wide / 2, 0, wide, h); g.restore();
+    if (wind) { rect(g, x - 11, y - 54, 22, 4, INK); rect(g, x - 10, y - 53, 20 * wind, 2, '#ff4a2e'); }
+  }
+
   function pileAt(o) {
     const x = r0(o.x / PX), y = r0(o.y / PX) + 3, h = 4 + r0(o.n * 0.6), w = 5 + r0(o.n * 0.5);
     rect(g, x - w + 2, y, w * 2 + 1, 2, SHADE);
@@ -252,17 +360,23 @@
     g.drawImage(bg, 0, 0); g.drawImage(marks, 0, 0);
     if (shake && dt && !calm?.matches) g.translate(r0((Math.random() - 0.5) * shake / 3), r0((Math.random() - 0.5) * shake / 3));
 
+    for (const d of w.drops) { // where falling snow will land
+      const f = 1 - Math.max(0, d.t) / d.full, x = d.x / PX, y = d.y / PX + 4, q = d.r / PX;
+      for (let i = 0; i < 32; i++) { const v = i / 32 * Math.PI * 2; rect(g, x + Math.cos(v) * q, y + Math.sin(v) * q * 0.7, 1, 1, i % 4 < 2 ? '#e63b2e' : '#ff9d8f'); }
+      blob(g, x, y, q * f, q * f * 0.7, '#8f9ad8');
+    }
     for (const o of w.pickups) { const x = r0(o.x / PX), y = r0(o.y / PX), b = r0(Math.sin(t * 4)); blob(g, x + 1, y + 7, 7, 2, SHADE); ball(x, y + b, 6); star(x + 6, y - 6 + b); }
-    const things = [...w.walls.map(o => [o.y + 24, () => wallAt(o)]), ...w.piles.map(o => [o.y, () => pileAt(o)]), ...w.players.map(p => [p.down || p.out ? p.y - 20 : p.y, () => person(p, dt)])];
+    const things = [...w.walls.flatMap(wallRows), ...w.piles.map(o => [o.y, () => pileAt(o)]), ...w.players.map(p => [p.down || p.out ? p.y - 20 : p.y, () => person(p, dt)])];
     things.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
 
     for (const b of w.balls) {
-      const f = b.t / b.life, z = Math.sin(Math.min(1, f) * Math.PI) * 20 + 10 * (1 - f), r = Math.max(2, r0(b.r / PX));
+      const f = b.t / b.life, z = Math.sin(Math.min(1, f) * Math.PI) * 20 + 10 * (1 - f), r = Math.max(b.mini ? 1 : 2, r0(b.r / PX));
       const x = b.x / PX, y = (b.y - z) / PX, v = Math.hypot(b.vx, b.vy) || 1;
       blob(g, x + 1, b.y / PX + 4, r, r > 3 ? 2 : 1, SHADE);
       for (let i = 1; i < 4; i++) rect(g, x - (b.vx / v) * i * (r + 2) - 1, y - (b.vy / v) * i * (r + 2) - 1, 4 - i, 4 - i, i > 2 ? SHADE : '#8f9ad8');
       ball(x, y, r);
     }
+    for (const d of w.drops) if (d.t < 0.5) ball(d.x / PX, d.y / PX - d.t * 300, 8);
     bits = bits.filter(b => (b.t += dt) < b.life);
     for (const b of bits) { b.vy += 420 * dt; b.x += b.vx * dt; b.y += b.vy * dt; rect(g, b.x / PX, b.y / PX, b.r, b.r, b.col); }
 
@@ -302,5 +416,5 @@
   const colours = side => ({ ...COMMON, ...TEAM[side] });
   const face = (side, cls) => art([...HAT, ...BODY.down.slice(0, 4)], colours(side), cls);
   const figure = (side, cls) => art([...HAT, ...BODY.right, ...LEGS.side[0]], colours(side), cls);
-  root.View = { init, reset, event, draw, art, face, figure };
+  root.View = { init, reset, preview, event, draw, art, face, figure };
 })(window);

@@ -2,6 +2,17 @@
 (function (root) {
   const PAL = { w: '#ffffff', l: '#b4bdf0', u: '#3568ea', U: '#1c3c9e', r: '#e63b2e', R: '#a81f22', y: '#ffd23f', o: '#ff8a1f', n: '#a8693c', N: '#5b3524', g: '#c3cce2', G: '#7b88a8', i: '#c9eefb', I: '#6cc4e4', s: '#f6c9a4', x: '#1d1b3a', d: '#41406b', D: '#34335a' };
   const CARDS = {
+    cookie: ['...nnnnnn...', '..nnnnnnnn..', '.nnNNnnnnnn.', 'nnnNNnnnNNnn', 'nnnnnnnnNNnn', 'nnnnnnnnnnnn', 'nNNnnnNNnnnn', 'nNNnnnNNnnn.', '.nnnnnnnnr.r', '..nnnnNNrrrr', '...nnnnn.rr.'],
+    coat: ['....yyyy....', '..uuyyyyuu..', '.uuuuyyuuuu.', 'uuuuuUUuuuuu', 'uuUUUUUUUUuu', 'uu.uuUUuu.uu', 'uu.UUUUUU.uu', 'ss.uuUUuu.ss', '...UUUUUU...', '...uuUUuu...'],
+    magnet: ['...rryss....', '..rrryssr...', '.RRRRyssrr..', '........ww..', '.ww....wwww.', 'wwww...wwwl.', 'wwwl....ll..', '.ll.........', 'llllllllllll', '.wwwwwwwwww.'],
+    diveBomb: ['.ww.........', '.wl..ww.....', '.....wl.....', 'ww..........', 'wl..rryss...', '...rrryssrr.', '..RRRRyssrr.', '............', 'llllllllllll', '.wwwwwwwwww.'],
+    hard: ['.iiiI..iiiI.', '.iwiI..iiiI.', '.iiiI.y.iiI.', '.III.yyy.II.', '....yywwy...', '...yywwwwy..', '....ywwwl...', '.iiI.wwl.II.', '.iwiI.y.iiI.', '.iiiI..iiiI.', '.IIII..IIII.'],
+    early: ['.......nnn..', '........n...', '........n...', '...ww...n...', '..wwww..n...', '.wwwwwwggg..', '.wwwwwwgGG..', 'wwwwwwwgGG..', 'wwwwwwwwGwww', 'llllllllllll'],
+    homing: ['...rrrr.....', '..r....r....', '.r..ww..r...', '.r.wwww.r...', '.r.wwwl.r...', '.r..ll..r...', '..r....r..o.', '...rrrr..oo.', '........oo..', '......ooo...'],
+    power: ['.....yy.....', '....yyy.....', '...yyy.wwww.', '..yyyywwwwww', '.yyyyywwwwww', '...yyywwwwwl', '..yyy.wwwwll', '..yy...llll.', '.yy.........', '.y..........'],
+    bomb: ['ww...o....ww', 'wl..nn....wl', '....n.......', '...xxxx.....', '..xwwxxx....', '..xwxxxx..ww', '..xxxxxx..wl', '...xxxx.....', '............', 'ww....ww....', 'wl....wl....'],
+    bubble: ['...iiiiii...', '..i......i..', '.i.rrrr...i.', 'i..yyyy.w..i', 'i.ssssss.w.i', 'i.sxssxs...i', 'i..rrrr....i', 'i.rrrrrr...i', '.i.xxxx...i.', '..i......i..', '...iiiiii...'],
+    buddy: ['..rrr..ggg..', '.rrrrrggggg.', '.yyyyyGGGGG.', '.sssssgxgxg.', '.sxsxsggggg.', '..sss..ggg..', '.rrrrruuuuu.', 'rrrrrruuuuuu', '.RR.RRUU.UU.'],
     dashCd: ['.....rrrr...', '.....rrrr...', 'ww...wwww...', '.....rrrr...', '.www.rrrR...', '.....rrrrr..', 'ww...rrrrrr.', '.....rrrrrrr', '.....NNNNNNN'],
     dashLen: ['....rrrynnyrr.', 'w..xrrryssyrrw', '.w.xrrrysxyrrw', 'w..xRRRyssyrr.', '.......rrrrxx.', '..............', 'llwwwwwwwwwwll', '.llwwwwwwwwll.'],
     scoop: ['....wwww....', '...wwwwww...', '...wwwwwl...', '....wwll....', '.rr......rr.', '.rrr....rrr.', '.rrrrrrrrrr.', '.rRrrrrrrRr.', '..rrrrrrrr..', '...yyyyyy...', '...yyyyyy...'],

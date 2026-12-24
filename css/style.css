@@ -25,6 +25,7 @@ nav button { width: 48px; padding: 0 11px; background: #2c7768; box-shadow: var(
 .tag { padding: 6px 16px 8px; font-size: 32px; line-height: 1; white-space: nowrap; background: var(--red); box-shadow: var(--frame), inset 0 -5px 0 #a81f22; }
 .hearts { display: flex; flex-wrap: wrap; gap: 3px; } .hearts svg { width: 34px; }
 .foes { display: flex; align-items: center; gap: 4px; font-size: 26px; } .foes svg { width: 32px; } .gone { opacity: .25; filter: grayscale(1); }
+.bossbar { width: clamp(110px, 22vw, 260px); font-size: 24px; line-height: 1; } .bossbar > i { display: block; height: 14px; margin-top: 4px; background: #0a2c27; box-shadow: 0 0 0 3px var(--ink); } .bossbar i i { display: block; height: 100%; background: #ff4a3a; box-shadow: inset 0 4px 0 #ff9d8f; }
 .team { display: flex; align-items: center; gap: 10px; font-size: 26px; white-space: nowrap; } .team svg { width: 38px; }
 .pips { display: flex; gap: 5px; } .pips i { width: 16px; height: 16px; background: #0a2c27; box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink); }
 .pips .on { background: #fff; box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), inset -4px -4px 0 #b4bdf0; }
@@ -55,14 +56,19 @@ h1 { font-size: clamp(56px, 12vw, 128px); margin-bottom: 8px; } h2 { font-size: 
 .mode b { font-size: 34px; line-height: 1; } .mode > span:not(.figs) { padding: 0 10px; } .mode small { font-size: 19px; color: #a81f22; }
 .mode:hover, .card:hover { filter: none; transform: translateY(-6px); }
 
-.keys { width: 100%; max-width: 860px; padding: 8px 12px; }
+.lower { width: 100%; max-width: 1040px; display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 20px; }
+.keys { padding: 8px 12px; }
+.mapbox { padding: 10px 14px 14px; } h3 { margin: 0 0 8px; font-size: 26px; font-weight: 400; line-height: 1; }
+#maps { display: grid; gap: 12px; }
+.map { min-height: 0; padding: 0; display: flex; align-items: center; gap: 10px; text-align: left; font-size: 23px; line-height: 1; color: #fff; background: var(--deep); box-shadow: 0 0 0 3px var(--ink); }
+.map img { width: 104px; image-rendering: pixelated; display: block; } .map[aria-pressed=true] { background: var(--sun); color: var(--ink); box-shadow: 0 0 0 4px var(--sun), 0 0 0 7px var(--ink); }
 table { width: 100%; border-collapse: collapse; } th, td { padding: 3px 10px; }
 thead th { font-size: 26px; } thead .p1 { color: #ff9d8f; } thead .p2 { color: #a9c1ff; }
 tr > th:first-child { text-align: left; } tbody th { font-size: 23px; } th small { margin-left: 6px; font-size: 19px; color: #c3cbf5; } tbody tr:first-child td { white-space: nowrap; } tbody tr { border-top: 2px solid #41489a; }
 
 /* upgrade cards */
 .k-dash { --c: #3568ea; --d: #1c3c9e; --t: #cfdcff; } .k-throw { --c: #d9382c; --d: #96191c; --t: #ffd9cf; } .k-snow { --c: #14808f; --d: #0b5563; --t: #c6f1f4; }
-.k-health { --c: #c93a7c; --d: #8a1f52; --t: #ffd6e8; } .k-shovel { --c: #8f5a2c; --d: #5b3524; --t: #f4dfc4; }
+.k-gold { --c: #b87800; --d: #7a4a00; --t: #fff0a8; } .k-health { --c: #c93a7c; --d: #8a1f52; --t: #ffd6e8; } .k-shovel { --c: #8f5a2c; --d: #5b3524; --t: #f4dfc4; }
 #cardRow { width: 100%; max-width: 860px; margin-top: 6px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; }
 .card { padding: 10px; display: flex; flex-direction: column; gap: 8px; color: #fff; background: var(--c); box-shadow: var(--frame), inset 0 -6px 0 var(--d), 0 12px 0 4px rgb(29 27 58 / .45); animation: deal .3s steps(6) calc(var(--i) * .09s) backwards; }
 @keyframes deal { from { transform: translateY(60vh) rotate(12deg); } }
@@ -82,13 +88,17 @@ tr > th:first-child { text-align: left; } tbody th { font-size: 23px; } th small
 @media (max-width: 860px) {
   .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .figs { height: 74px; } .figs svg { width: 36px; } th small { display: block; margin: 0; }
   th, td { padding: 3px 5px; } kbd { min-width: 25px; margin: 1px; padding: 3px 6px 5px; }
+  .lower { grid-template-columns: minmax(0, 1fr); } .mapbox { order: -1; } #maps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #cardRow { gap: 18px; } .scene { height: 112px; } .scene svg { width: 84px; height: 84px; } .card > b { font-size: 29px; }
   .team b, .team svg { display: none; } .tag { font-size: 26px; } .hearts svg { width: 26px; } .foes svg { width: 24px; }
 }
 @media (max-width: 560px) {
+  .map { flex-direction: column; gap: 4px; padding-bottom: 6px; font-size: 19px; text-align: center; } .map img { width: 100%; }
   #menu { padding-top: 72px; } tbody tr:first-child td { white-space: normal; }
   #cardRow { grid-template-columns: minmax(0, 1fr); } .scene, .what { display: none; } header { padding: 8px 10px; gap: 8px; } .foes { display: none; } .pips i { width: 9px; height: 9px; } .pips { gap: 4px; } nav { gap: 10px; }
   th, td { padding: 3px 4px; } kbd { min-width: 22px; padding: 3px 5px 5px; margin: 1px; } table { font-size: 18px; } tbody th, thead th { font-size: 20px; } .keys { padding: 6px; } .mode b { font-size: 28px; }
 }
 @media (max-height: 760px) and (min-width: 861px) { .screen { gap: 13px; padding-block: 12px; } h1 { font-size: 84px; } .figs { height: 74px; } .figs svg { width: 38px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+.k-gold.card { box-shadow: 0 -4px 0 var(--sun), 0 4px 0 var(--sun), -4px 0 0 var(--sun), 4px 0 0 var(--sun), inset 0 -6px 0 var(--d), 0 0 0 10px rgb(255 210 63 / .28); }
+@media (max-width: 560px) { .bossbar { display: none; } }

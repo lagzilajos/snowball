@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Snowball Chaos</title>
-<meta name="claude:search" content="A chaotic 2D pixel art snowball fight game seen from above, on a white snowfield edged with pine trees. Two people play on one keyboard, 1v1 or 2v2, or one person fights waves of bots with three hearts and picks upgrade cards between waves. Scoop snow, dig piles, build ice walls and dive out of the way. Arcade party game, dodgeball in the snow.">
+<meta name="claude:search" content="A chaotic 2D pixel art snowball fight game seen from above, on a white snowfield edged with pine trees. Two people play on one keyboard, 1v1 or 2v2, or one person fights waves of bots with three hearts and picks upgrade cards between waves, with a boss every fifth wave. Three maps with breakable hideouts. Scoop snow, dig piles, build ice walls and dive out of the way. Arcade party game, dodgeball in the snow.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -25,6 +25,7 @@
       <button data-mode="buddies" class="mode m-buddies"><span class="figs" data-figs="00-11"></span><b>2v2 rivals</b><span>You each get a bot teammate</span></button>
       <button data-mode="coop" class="mode m-coop"><span class="figs" data-figs="00-11"></span><b>2v2 together</b><span>Team up against 2 bots</span></button>
     </div>
+    <div class="lower">
     <div class="panel keys">
       <table>
         <thead><tr><th>Controls</th><th>Solo</th><th class="p1">Player 1</th><th class="p2">Player 2</th></tr></thead>
@@ -37,11 +38,13 @@
         </tbody>
       </table>
     </div>
-    <p>Nothing can hit you in mid-dive. In 2v2, stand next to a knocked-down teammate to pull them up.</p>
+    <div class="panel mapbox"><h3>Map</h3><div id="maps"></div></div>
+    </div>
+    <p>Nothing can hit you in mid-dive. In solo, every 5th wave is a boss. In 2v2, stand next to a knocked-down teammate to pull them up.</p>
   </section>
 
   <section class="screen" id="cards" hidden>
-    <h2>Pick an upgrade</h2><p id="cardsText"></p><div id="cardRow"></div><div class="owned" id="cardsOwn"></div>
+    <h2 id="cardsTitle">Pick an upgrade</h2><p id="cardsText"></p><div id="cardRow"></div><div class="owned" id="cardsOwn"></div>
   </section>
   <section class="screen" id="paused" hidden>
     <div class="panel box"><h2>Paused</h2><div class="owned" id="pausedOwn"></div><button data-do="resume">Keep playing</button><button data-do="again" class="quiet">Start over</button><button data-do="menu" class="quiet">Main menu</button></div>
@@ -51,6 +54,7 @@
   </section>
 </main>
 <script src="js/sim.js"></script>
+<script src="js/maps.js"></script>
 <script src="js/waves.js"></script>
 <script src="js/bots.js"></script>
 <script src="js/audio.js"></script>

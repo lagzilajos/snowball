@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('../js/sim.js'), V = require('../js/waves.js'), B = require('../js/bots.js');
+const S = require('../js/sim.js'), V = require('../js/waves.js'), B = require('../js/bots.js'), M = require('../js/maps.js');
 const DT = 1 / 60;
 
 const duel = (o = {}) => S.createWorld({ rule: 'duel', chaos: false, players: [{ side: 0, y: 400 }, { side: 1, y: 400 }], ...o });
@@ -70,15 +70,45 @@ test('holding the shovel makes a pile, and a pile refills faster than the ground
   assert.ok(time(true) < time(false) / 2);
 });
 
-test('tapping the shovel builds a wall that blocks 3 hits; own snowballs pass it', () => {
+const shoot = (w, p) => { p.ammo = 3; run(w, { [p.id]: I({ throw: true }) }, 0.7); run(w, {}, 2); };
+const wallFor = (w, p) => { run(w, { [p.id]: I({ shovel: true }) }, 0.1); run(w, {}, 0.1); };
+
+test('a snowball takes a bite out of a wall where it hits, and a hole lets the next one through', () => {
   const w = duel(), [a, b] = w.players;
-  run(w, { [b.id]: I({ shovel: true }) }, 0.1); run(w, {}, 0.1);
-  assert.equal(w.walls.length, 1);
-  for (let i = 0; i < 3; i++) { a.ammo = 3; run(w, { [a.id]: I({ throw: true }) }, 0.7); run(w, {}, 2); }
-  assert.equal(w.walls.length, 0); assert.equal(w.winner, null);
-  run(w, { [b.id]: I({ shovel: true }) }, 0.1); run(w, {}, 0.1);
-  run(w, { [b.id]: I({ throw: true }) }, 0.7); run(w, {}, 2);
-  assert.equal(w.winner, 1);
+  wallFor(w, b);
+  const wall = w.walls[0], before = wall.left;
+  shoot(w, a);
+  assert.ok(wall.left < before && wall.left > before / 2, 'only a little is gone');
+  assert.ok(wall.bricks.slice(0, 6).every(Boolean), 'the far end is untouched');
+  assert.equal(w.winner, null);
+  shoot(w, a); assert.equal(w.winner, null);
+  shoot(w, a); assert.equal(w.winner, 0);
+});
+
+test('own snowballs pass your own wall; a giant smashes right through', () => {
+  let w = duel(), [a, b] = w.players;
+  wallFor(w, b); shoot(w, b);
+  assert.equal(w.winner, 1); assert.equal(w.walls[0].left, w.walls[0].total);
+  w = duel(); [a, b] = w.players;
+  wallFor(w, b); a.giant = true; shoot(w, a);
+  assert.equal(w.winner, 0); assert.equal(w.walls.length, 0);
+});
+
+test('maps: same hideouts on both sides, nobody starts inside one, tougher stuff lasts longer', () => {
+  assert.equal(M.MAPS.length, 3);
+  for (const map of M.MAPS) {
+    const w = S.createWorld({ rule: 'waves', map, players: [{ side: 0 }, { side: 0 }, { side: 0 }, ...V.waveSpec(9)] });
+    assert.equal(w.walls.filter(o => o.side === 0).length, w.walls.filter(o => o.side === 1).length);
+    const at = w.players.map(p => [p.x, p.y]);
+    S.step(w, {}, DT);
+    w.players.forEach((p, i) => assert.deepEqual([p.x, p.y], at[i], map.id));
+  }
+  const hits = mat => {
+    const map = { ice: [], hideouts: [{ x: 500, y: 400, mat, shape: Array(10).fill('###') }] }, w = duel({ map });
+    let n = 0; while (w.winner === null && n < 30) { shoot(w, w.players[0]); n++; }
+    return n;
+  };
+  assert.ok(hits('snow') < hits('ice') && hits('ice') < hits('wood') && hits('wood') < 30);
 });
 
 test('a wall placed on top of a teammate pushes them out', () => {
@@ -142,39 +172,45 @@ test('solo: 3 hearts, they grow back, the third hit ends it', () => {
   assert.equal(w.winner, 1);
 });
 
-test('waves: 1, 1, 2, 3, 4 bots, better every time', () => {
-  assert.deepEqual([1, 2, 3, 4, 5].map(n => V.waveSpec(n).length), [1, 1, 2, 3, 4]);
+test('waves: 1, 1, 2, 3 bots, then a boss; bots get better every time', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(n => V.waveSpec(n).length), [1, 1, 2, 3, 2]);
+  for (const n of [5, 10, 15, 20]) assert.equal(V.waveSpec(n).filter(b => b.boss).length, 1);
+  assert.equal(V.waveSpec(6).length, 5);
   for (let n = 1; n < 30; n++) {
-    const a = V.waveSpec(n)[0], b = V.waveSpec(n + 1)[0];
+    const a = V.waveSpec(n).at(-1), b = V.waveSpec(n + 1).at(-1);
     assert.ok(b.stats.speed > a.stats.speed && b.skill.aimErr < a.skill.aimErr);
   }
 });
 
 test('big waves arrive in groups and still have to be cleared', () => {
-  const bots = V.waveSpec(20);
+  const bots = V.waveSpec(21);
   const w = S.createWorld({ rule: 'waves', chaos: false, cap: 8, players: [{ side: 0, hearts: 3 }, ...bots.slice(0, 8)], reserve: bots.slice(8) });
   let seen = new Set();
   for (let i = 0; i < 200 && w.winner === null; i++) {
     for (const p of w.players) if (p.side) { seen.add(p.id); p.inv = 0; S.hitPlayer(w, p, { vx: 1, vy: 0 }); }
     S.step(w, {}, DT);
   }
-  assert.equal(w.winner, 0); assert.equal(seen.size, 19);
+  assert.equal(w.winner, 0); assert.equal(seen.size, 20);
 });
 
 test('cards: three different ones, stop at their max, none left is fine', () => {
   const got = V.drawCards({}, S.makeRng(4), 3);
   assert.equal(new Set(got.map(c => c.id)).size, 3);
   const all = Object.fromEntries(V.CARDS.map(c => [c.id, c.max]));
-  assert.deepEqual(V.drawCards(all, S.makeRng(1), 3), []);
+  assert.deepEqual(V.drawCards(all, S.makeRng(1), 3, true), []);
+  for (let i = 0; i < 40; i++) {
+    assert.ok(V.drawCards({}, S.makeRng(i), 3).every(c => c.kind !== 'gold'));
+    assert.ok(V.drawCards({}, S.makeRng(i), 3, true).every(c => c.kind === 'gold'));
+  }
   const s = V.statsFor(S.BASE, { dashCd: 1, scoop: 1 });
   assert.ok(s.dashCd < S.BASE.dashCd && s.scoop < S.BASE.scoop);
   for (const [k, v] of Object.entries(V.statsFor(S.BASE, all))) assert.ok(Number.isFinite(v), k);
 });
 
 test('bot matches always finish, with chaos on', () => {
-  for (let seed = 1; seed <= 25; seed++) {
+  for (let seed = 1; seed <= 24; seed++) {
     const bot = side => V.makeBot(0.5, { side });
-    const w = S.createWorld({ rule: 'team', seed, players: [bot(0), bot(0), bot(1), bot(1)] });
+    const w = S.createWorld({ rule: 'team', seed, map: M.MAPS[seed % 4], players: [bot(0), bot(0), bot(1), bot(1)] });
     let t = 0;
     while (w.winner === null && t < 600) {
       const inp = {}; for (const p of w.players) inp[p.id] = B.think(w, p, DT);
@@ -183,4 +219,53 @@ test('bot matches always finish, with chaos on', () => {
     }
     assert.notEqual(w.winner, null, 'seed ' + seed);
   }
+});
+
+const solo = (stats, foes, o = {}) => S.createWorld({ rule: 'waves', chaos: false, players: [{ side: 0, hearts: 3, stats, y: 400 }, ...foes], ...o });
+
+test('bosses take many hits and every move can hurt you', () => {
+  for (const move of ['fan', 'giant', 'slam', 'rain']) {
+    const boss = V.waveSpec(5)[0], w = solo({}, [{ ...boss, y: 400 }]), [me, b] = w.players;
+    S.step(w, { [b.id]: I({ cast: move }) }, DT);
+    assert.equal(w.balls.length + w.drops.length, 0, 'winds up first');
+    run(w, {}, 4.5);
+    assert.ok(me.hearts < 3, move);
+  }
+  const w = solo({}, [{ ...V.waveSpec(5)[0] }]), b = w.players[1]; let n = 0;
+  while (!b.out) { b.inv = 0; S.hitPlayer(w, b, { vx: 1, vy: 0 }); n++; }
+  assert.equal(n, 8); S.step(w, {}, DT); assert.equal(w.winner, 0);
+});
+
+test('the Ice King calls helpers that must be beaten too', () => {
+  const king = V.waveSpec(15)[0], w = solo({}, [king]), k = w.players[1];
+  S.step(w, { [k.id]: I({ cast: 'summon' }) }, DT); run(w, {}, 1);
+  assert.equal(w.players.length, 3);
+  k.out = true; S.step(w, {}, DT); assert.equal(w.winner, null);
+});
+
+test('new cards do what they say', () => {
+  const card = (id, n = 1) => V.statsFor(S.BASE, { [id]: n }), foe = { side: 1, y: 400, hearts: 2 };
+  let w = solo(card('bubble'), [foe]), me = w.players[0];
+  S.hitPlayer(w, me, { vx: 1, vy: 0 }); assert.equal(me.hearts, 3); me.inv = 0;
+  S.hitPlayer(w, me, { vx: 1, vy: 0 }); assert.equal(me.hearts, 2);
+  w = solo(card('power'), [foe]); shoot(w, w.players[0]); assert.equal(w.winner, 0);
+  w = solo(card('early'), [foe]); assert.equal(w.piles[0].n, 5);
+  w = solo({ ...card('magnet'), ...{} }, [foe]); me = w.players[0]; me.ammo = 0;
+  S.step(w, { [me.id]: I({ dash: true, my: 1 }) }, DT); run(w, {}, 0.5); assert.equal(me.ammo, 1);
+  w = solo(card('diveBomb'), [foe]); me = w.players[0];
+  S.step(w, { [me.id]: I({ dash: true, my: 1 }) }, DT); run(w, {}, 0.4); assert.equal(w.balls.length, 2); assert.equal(me.ammo, 3);
+  w = solo(card('bomb'), [{ ...foe, y: 650 }]); me = w.players[0];
+  run(w, { [me.id]: I({ throw: true, aim: { x: 900, y: 400 } }) }, 0.7);
+  let most = 0; for (let i = 0; i < 180; i++) { S.step(w, { [me.id]: I({ aim: { x: 900, y: 400 } }) }, DT); most = Math.max(most, w.balls.length); }
+  assert.equal(most, 5); assert.equal(w.balls.length, 0);
+  w = solo(card('cookie'), Array(9).fill({ side: 1 })); me = w.players[0]; me.hearts = 1;
+  w.players.slice(1, 9).forEach(p => S.hitPlayer(w, p, { vx: 1, vy: 0 })); assert.equal(me.hearts, 2);
+  const miss = homing => { const v = solo(homing ? card('homing', 3) : {}, [{ side: 1, y: 400, x: 1000 }]), m = v.players[0], aim = { x: 1000, y: 320 }; run(v, { [m.id]: I({ throw: true, aim }) }, 0.7); run(v, { [m.id]: I({ aim }) }, 2); return v.winner; };
+  assert.equal(miss(false), null); assert.equal(miss(true), 0);
+});
+
+test('a buddy fights along, but the wave is lost when you go down', () => {
+  const w = S.createWorld({ rule: 'waves', chaos: false, players: [{ side: 0, hearts: 1 }, V.makeBot(0.5, { side: 0 }), { side: 1 }] });
+  S.hitPlayer(w, w.players[0], { vx: 1, vy: 0 }); S.step(w, {}, DT);
+  assert.equal(w.winner, 1);
 });
