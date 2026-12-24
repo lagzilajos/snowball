@@ -24,5 +24,6 @@ Esc or P pauses.
 - `js/waves.js`: wave difficulty and the upgrade cards
 - `js/bots.js`: how the computer players think
 - `js/render.js`, `js/audio.js`, `js/main.js`: drawing, sounds, menus and controls
+- `js/art.js`: the card and menu pictures, drawn with letters
 
 Tests: `node --test`

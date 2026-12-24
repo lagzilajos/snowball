@@ -1,6 +1,6 @@
 // Menus, keyboard and mouse, and the match flow.
 (function () {
-  const S = window.Sim, V = window.Waves, B = window.Bots, $ = id => document.getElementById(id);
+  const S = window.Sim, V = window.Waves, B = window.Bots, A = window.Art, P = window.View, $ = id => document.getElementById(id);
   const STEP = 1 / 60, POINTS = 5;
   const KEYS = [ // physical key positions, so other keyboard layouts work too
     { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', throw: 'KeyF', scoop: 'KeyG', shovel: 'KeyH', dash: 'Space' },
@@ -13,40 +13,32 @@
   let game = null, world = null, phase = 'menu', timer = 0, tick = 0, paused = false, muted = false, acc = 0;
   let best = 0; try { best = +localStorage.getItem('snowball-best') || 0; } catch { /* storage can be blocked */ }
 
-  // ---------- pixel icons ----------
-  const HEART = ['.##...##.', '####.####', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....'];
-  const ICONS = {
-    dash: ['......##...', '#######.#..', '......#..#.', '####..#...#', '......#..#.', '#######.#..', '......##...'],
-    scoop: ['....###....', '...#####...', '...#####...', '....###....', '#.........#', '##.......##', '###########', '.#########.', '..#######..'],
-    pocket: ['..##...##..', '.####.####.', '.####.####.', '###########', '...........', '###########', '###########', '.#########.', '..#######..'],
-    throw: ['.......###.', '......#####', '..#...#####', '.#..#..###.', '#..#.......', '..#..#.....', '.#..#......', '...#.......', '..#........'],
-    ball: ['...#####...', '..#######..', '.##..#####.', '.#..######.', '.#.#######.', '.#########.', '.#########.', '..#######..', '...#####...'],
-    boot: ['..#####....', '..#####....', '...........', '..#####....', '..#####....', '..#######..', '..########.', '..########.', '...........', '.##########'],
-    heart: HEART,
-    split: ['........##.', '......#.##.', '....#......', '..#........', '##.#.#.#.##', '##.#.#.#.##', '..#........', '....#......', '......#.##.', '........##.'],
-    wall: ['#####.#####', '#####.#####', '...........', '##.#####.##', '##.#####.##', '...........', '#####.#####', '#####.#####'],
-    shovel: ['...#####...', '.....#.....', '.....#.....', '.....#.....', '.....#.....', '...#####...', '...#####...', '...#####...', '....###....', '.....#.....'],
-  };
-
   // ---------- screens ----------
   function show(id) {
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
-    document.body.classList.toggle('playing', !id);
+    document.body.classList.toggle('atmenu', id === 'menu');
     document.body.classList.toggle('mouseaim', !id && !!game && game.mode === 'waves');
     $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over';
     if (id) $(id).querySelector('button')?.focus({ preventScroll: true });
   }
-  function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!'); $('bannerText').textContent = text; $('bannerSmall').textContent = small; }
+  function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!'); if (text !== $('bannerText').textContent) { $('bannerText').textContent = text; $('bannerText').style.animation = 'none'; void $('bannerText').offsetWidth; $('bannerText').style.animation = ''; } $('bannerSmall').textContent = small; }
+  const owned = () => V.CARDS.filter(c => game?.levels[c.id]).map(c => `<span class="own k-${c.kind}" title="${c.name}">${A.card(c.id)}<b>${game.levels[c.id]}</b></span>`).join('');
+  function setHud(left, mid) {
+    if (game.hud === left + mid) return;
+    game.hud = left + mid; $('hudLeft').innerHTML = left; $('hudMid').innerHTML = mid;
+  }
   function hud() {
     if (!game) return;
     if (game.mode === 'waves') {
       const p = world.players.find(q => q.side === 0), left = world.players.filter(q => q.side && S.standing(q)).length + world.reserve.length;
-      const hearts = Array.from({ length: p.stats.maxHearts }, (_, i) => window.View.icon(HEART, i < p.hearts ? 'full' : '')).join('');
-      const html = `<span class="hearts" role="img" aria-label="${p.hearts} of ${p.stats.maxHearts} hearts">${hearts}</span><b>Wave ${game.wave}</b><span>${left} left</span>`;
-      if (html !== game.hud) $('score').innerHTML = game.hud = html;
+      const total = V.waveCount(game.wave), hearts = Array.from({ length: p.stats.maxHearts }, (_, i) => A.heart(i < p.hearts)).join('');
+      const foes = total > 10 ? `${P.face(1)}<b>${left} left</b>` : Array.from({ length: total }, (_, i) => P.face(1, i < left ? '' : 'gone')).join('');
+      setHud(`<span class="hearts" role="img" aria-label="${p.hearts} of ${p.stats.maxHearts} hearts">${hearts}</span>`,
+        `<strong class="tag">Wave ${game.wave}</strong><span class="foes" role="img" aria-label="${left} opponents left">${foes}</span>`);
     } else {
-      const html = `<b class="red">${game.names[0]} ${game.score[0]}</b><span>first to ${POINTS}</span><b class="blue">${game.score[1]} ${game.names[1]}</b>`;
-      if (html !== game.hud) $('score').innerHTML = game.hud = html;
+      const pips = side => { const n = game.score[side], a = Array.from({ length: POINTS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`); return (side ? a : a.reverse()).join(''); };
+      const team = side => [P.face(side), `<b>${game.names[side]}</b>`, `<span class="pips" role="img" aria-label="${game.score[side]} of ${POINTS} points">${pips(side)}</span>`];
+      setHud('', `<span class="team">${team(0).join('')}</span><strong class="tag">${game.score[0]} : ${game.score[1]}</strong><span class="team blue">${team(1).reverse().join('')}</span>`);
     }
   }
 
@@ -97,18 +89,23 @@
     if (champ < 0) return newRound();
     over(`${game.names[champ]} ${game.mode === 'coop' ? 'win' : 'wins'} the match!`, `Final score ${game.score[0]} to ${game.score[1]}.`);
   }
-  function over(title, text) { phase = 'over'; $('overTitle').textContent = title; $('overText').textContent = text; show('over'); }
+  function over(title, text) { phase = 'over'; $('overTitle').textContent = title; $('overText').textContent = text; $('overOwn').innerHTML = owned(); show('over'); }
 
+  const KIND = { dash: 'Moving', throw: 'Throwing', snow: 'Snow', health: 'Health', shovel: 'Shovel' };
   function pickCard() {
     const cards = V.drawCards(game.levels, Math.random, 3);
     if (!cards.length) return nextWave(null);
     phase = 'cards'; game.offer = cards;
     const n = V.waveCount(game.wave + 1);
-    $('cardsText').textContent = `Next is wave ${game.wave + 1}: ${n} ${n === 1 ? 'opponent' : 'opponents'}. You also get a heart back.`;
+    $('cardsText').textContent = `Next up: wave ${game.wave + 1} with ${n} ${n === 1 ? 'opponent' : 'opponents'}. You also get a heart back.`;
     $('cardRow').innerHTML = cards.map((c, i) => {
-      const had = game.levels[c.id] || 0;
-      return `<button class="card" data-card="${i}"><i>${window.View.icon(ICONS[c.icon])}</i><b>${c.name}</b><span>${c.text}</span><small>Press ${i + 1}${had ? ` · you have ${had}` : ''}</small></button>`;
+      const had = game.levels[c.id] || 0, now = V.statsFor(S.BASE, game.levels), then = V.statsFor(S.BASE, { ...game.levels, [c.id]: had + 1 });
+      const level = Array.from({ length: c.max }, (_, k) => `<i class="${k < had ? 'on' : k === had ? 'new' : ''}"></i>`).join('');
+      return `<button class="card k-${c.kind}" data-card="${i}" style="--i:${i}"><span class="kind">${KIND[c.kind]}</span><span class="scene">${A.card(c.id)}</span><b>${c.name}</b><span class="what">${c.text}</span>`
+        + `<span class="stat">${c.stat}<em>${c.show(now, S.BASE)} <span aria-label="becomes">&gt;</span> <strong>${c.show(then, S.BASE)}</strong></em></span>`
+        + `<span class="foot"><span class="level" role="img" aria-label="Level ${had} of ${c.max}">${level}</span><kbd>${i + 1}</kbd></span></button>`;
     }).join('');
+    $('cardsOwn').innerHTML = owned();
     show('cards'); document.activeElement?.blur(); // so Space can't pick a card by accident
     game.offerAt = performance.now();
   }
@@ -129,9 +126,9 @@
     if (!game || !['ready', 'play', 'end'].includes(phase) || paused === on) return;
     paused = on; held.clear(); mouse.left = mouse.right = false;
     if (!on) return show(null);
-    show('paused');
+    $('pausedOwn').innerHTML = owned(); show('paused');
   }
-  function toMenu() { phase = 'menu'; game = null; paused = false; banner(''); $('score').textContent = ''; $('best').textContent = best ? `Best: ${best} ${best === 1 ? 'wave' : 'waves'} cleared` : ''; demo(); show('menu'); }
+  function toMenu() { phase = 'menu'; game = null; paused = false; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = ''; $('best').textContent = best ? `Best: ${best} ${best === 1 ? 'wave' : 'waves'} cleared` : ''; demo(); show('menu'); }
 
   // Two bot teams play behind the menu.
   function demo() {
@@ -183,7 +180,7 @@
     else if (b.dataset.do === 'again') start(game.mode);
     else if (b.dataset.do === 'menu') toMenu();
     else if (b.id === 'pauseBtn') { setPaused(!paused); }
-    else if (b.id === 'soundBtn') { muted = !muted; window.Sfx.start(); window.Sfx.setMuted(muted); b.textContent = muted ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', !muted); if (!paused && game) b.blur(); }
+    else if (b.id === 'soundBtn') { muted = !muted; window.Sfx.start(); window.Sfx.setMuted(muted); b.innerHTML = A.sound(!muted); b.setAttribute('aria-label', muted ? 'Sound is off' : 'Sound is on'); b.setAttribute('aria-pressed', !muted); if (!paused && game) b.blur(); }
   });
 
   // ---------- loop ----------
@@ -223,5 +220,7 @@
     window.View.draw(world, paused ? 0 : dt, game?.mode === 'waves' && phase === 'play' && !paused ? mouse : null);
     requestAnimationFrame(frame);
   }
-  window.View.init(canvas); toMenu(); resize(); requestAnimationFrame(frame);
+  for (const el of document.querySelectorAll('[data-figs]')) el.innerHTML = [...el.dataset.figs].map(f => (f === '-' ? A.ball() : P.figure(+f, f === '1' ? 'flip' : ''))).join('');
+  $('soundBtn').innerHTML = A.sound(true); $('pauseBtn').innerHTML = A.pause();
+  P.init(canvas); toMenu(); resize(); requestAnimationFrame(frame);
 })();

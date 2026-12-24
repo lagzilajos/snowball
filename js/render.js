@@ -288,10 +288,19 @@
     for (const o of texts) { out.font = `${Math.round(o.size * 1.3)}px "Jersey 10", monospace`; out.lineWidth = o.size / 4; out.strokeStyle = '#fff'; out.strokeText(o.text, o.x, o.y); out.fillStyle = o.col; out.fillText(o.text, o.x, o.y); }
   }
 
-  // Small pixel pictures for the menus: '#' is a filled square.
-  function icon(rows, cls = '') {
-    const d = rows.flatMap((row, y) => [...row].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : ''))).join('');
-    return `<svg class="${cls}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`;
+  // Pixel pictures for the menus, as SVG with an automatic dark outline.
+  function art(rows, pal, cls = '') {
+    const W2 = rows[0].length + 2, H2 = rows.length + 2, ink = new Set(), by = {};
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2], [1, 1]]) ink.add(`M${x + dx} ${y + dy}h1v1h-1z`);
+      (by[ch] ||= []).push(`M${x + 1} ${y + 1}h1v1h-1z`);
+    }));
+    const paths = Object.entries(by).map(([ch, d]) => `<path fill="${pal[ch]}" d="${d.join('')}"/>`).join('');
+    return `<svg class="${cls}" viewBox="0 0 ${W2} ${H2}" shape-rendering="crispEdges" aria-hidden="true"><path fill="${INK}" d="${[...ink].join('')}"/>${paths}</svg>`;
   }
-  root.View = { init, reset, event, draw, icon };
+  const colours = side => ({ ...COMMON, ...TEAM[side] });
+  const face = (side, cls) => art([...HAT, ...BODY.down.slice(0, 4)], colours(side), cls);
+  const figure = (side, cls) => art([...HAT, ...BODY.right, ...LEGS.side[0]], colours(side), cls);
+  root.View = { init, reset, event, draw, art, face, figure };
 })(window);

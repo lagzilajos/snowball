@@ -30,21 +30,22 @@
 
   const pct = (k, f) => s => { s[k] *= f; };
   const add = (k, n) => s => { s[k] += n; };
+  const sec = v => `${v.toFixed(v < 1 ? 2 : 1)}s`, part = (v, base) => `${Math.round((v / base) * 100)}%`;
   const CARDS = [
-    { id: 'dashCd', icon: 'dash', name: 'Quick feet', text: 'Dash sooner and get up faster', max: 4, apply: s => { s.dashCd *= 0.75; s.getUp *= 0.75; } },
-    { id: 'dashLen', icon: 'dash', name: 'Long slide', text: 'Dive 20% farther', max: 3, apply: pct('dashSpeed', 1.2) },
-    { id: 'scoop', icon: 'scoop', name: 'Fast mittens', text: 'Pick up snowballs 30% faster', max: 4, apply: s => { s.scoop *= 0.7; s.pileScoop *= 0.7; } },
-    { id: 'pocket', icon: 'pocket', name: 'Big pockets', text: 'Carry 2 more snowballs', max: 3, apply: add('pocket', 2) },
-    { id: 'arm', icon: 'throw', name: 'Strong arm', text: 'Snowballs fly 18% faster', max: 4, apply: pct('throwSpeed', 1.18) },
-    { id: 'charge', icon: 'throw', name: 'Quick wind-up', text: 'Charge throws 25% faster', max: 3, apply: pct('chargeTime', 0.75) },
-    { id: 'size', icon: 'ball', name: 'Fat snowballs', text: 'Your snowballs are bigger', max: 3, apply: add('ballR', 4) },
-    { id: 'speed', icon: 'boot', name: 'Snow boots', text: 'Run 10% faster', max: 4, apply: pct('speed', 1.1) },
-    { id: 'heart', icon: 'heart', name: 'Hot cocoa', text: 'One extra heart, filled up', max: 3, apply: add('maxHearts', 1), hearts: 1 },
-    { id: 'regen', icon: 'heart', name: 'Warm scarf', text: 'Hearts come back 30% faster', max: 3, apply: pct('regen', 0.7) },
-    { id: 'split', icon: 'split', name: 'Triple throw', text: 'Throw a spread: 2 more snowballs each time', max: 2, apply: add('split', 1) },
-    { id: 'giant', icon: 'ball', name: 'Snow boulder', text: 'Every 6th throw is giant. Again: every 4th', max: 2, apply: s => { s.giantEvery = s.giantEvery ? 4 : 6; } },
-    { id: 'wall', icon: 'wall', name: 'Ice bricks', text: 'Walls take 2 more hits', max: 3, apply: add('wallHp', 2) },
-    { id: 'dig', icon: 'shovel', name: 'Mega shovel', text: 'Walls and piles 35% faster', max: 3, apply: s => { s.dig *= 0.65; s.wallCd *= 0.65; } },
+    { id: 'dashCd', kind: 'dash', stat: 'Dive every', show: s => sec(s.dashCd), name: 'Quick feet', text: 'Dive again sooner, get up faster', max: 4, apply: s => { s.dashCd *= 0.75; s.getUp *= 0.75; } },
+    { id: 'dashLen', kind: 'dash', stat: 'Dive distance', show: (s, b) => part(s.dashSpeed, b.dashSpeed), name: 'Long slide', text: 'Dive 20% farther', max: 3, apply: pct('dashSpeed', 1.2) },
+    { id: 'scoop', kind: 'snow', stat: 'Per snowball', show: s => sec(s.scoop), name: 'Fast mittens', text: 'Pick up snowballs 30% faster', max: 4, apply: s => { s.scoop *= 0.7; s.pileScoop *= 0.7; } },
+    { id: 'pocket', kind: 'snow', stat: 'Snowballs', show: s => String(s.pocket), name: 'Big pockets', text: 'Carry 2 more snowballs', max: 3, apply: add('pocket', 2) },
+    { id: 'arm', kind: 'throw', stat: 'Throw speed', show: (s, b) => part(s.throwSpeed, b.throwSpeed), name: 'Strong arm', text: 'Snowballs fly 18% faster', max: 4, apply: pct('throwSpeed', 1.18) },
+    { id: 'charge', kind: 'throw', stat: 'Full wind-up', show: s => sec(s.chargeTime), name: 'Quick wind-up', text: 'Charge throws 25% faster', max: 3, apply: pct('chargeTime', 0.75) },
+    { id: 'size', kind: 'throw', stat: 'Snowball size', show: (s, b) => part(s.ballR, b.ballR), name: 'Fat snowballs', text: 'Your snowballs are bigger', max: 3, apply: add('ballR', 4) },
+    { id: 'speed', kind: 'dash', stat: 'Run speed', show: (s, b) => part(s.speed, b.speed), name: 'Snow boots', text: 'Run 10% faster', max: 4, apply: pct('speed', 1.1) },
+    { id: 'heart', kind: 'health', stat: 'Hearts', show: s => String(s.maxHearts), name: 'Hot cocoa', text: 'One extra heart, filled up', max: 3, apply: add('maxHearts', 1), hearts: 1 },
+    { id: 'regen', kind: 'health', stat: 'New heart every', show: s => sec(s.regen), name: 'Warm scarf', text: 'Hearts come back 30% faster', max: 3, apply: pct('regen', 0.7) },
+    { id: 'split', kind: 'throw', stat: 'Per throw', show: s => String(1 + 2 * s.split), name: 'Triple throw', text: 'Throw a spread: 2 more snowballs each time', max: 2, apply: add('split', 1) },
+    { id: 'giant', kind: 'throw', stat: 'Giant throws', show: s => (s.giantEvery ? `every ${s.giantEvery}th` : 'none'), name: 'Snow boulder', text: 'Some of your throws turn into giant snowballs', max: 2, apply: s => { s.giantEvery = s.giantEvery ? 4 : 6; } },
+    { id: 'wall', kind: 'shovel', stat: 'Hits to break', show: s => String(s.wallHp), name: 'Ice bricks', text: 'Walls take 2 more hits', max: 3, apply: add('wallHp', 2) },
+    { id: 'dig', kind: 'shovel', stat: 'Wall every', show: s => sec(s.wallCd), name: 'Mega shovel', text: 'Walls and piles 35% faster', max: 3, apply: s => { s.dig *= 0.65; s.wallCd *= 0.65; } },
   ];
 
   // levels: {cardId: timesTaken}
