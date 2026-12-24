@@ -40,6 +40,7 @@
     scoop: () => tone('sine', 380, 720, 0.08, 0.35),
     empty: () => tone('square', 130, 100, 0.08, 0.18),
     dash: () => hiss(2600, 0.2, 0.35, 1.5),
+    flop: () => { hiss(380, 0.18, 0.8); tone('triangle', 190, 60, 0.14, 0.7); },
     revive: () => [440, 660, 880].forEach((f, i) => tone('triangle', f, f, 0.14, 0.4, i * 0.07)),
     heal: () => [520, 780].forEach((f, i) => tone('sine', f, f, 0.18, 0.4, i * 0.09)),
     giant: () => tone('sawtooth', 90, 300, 0.35, 0.3),

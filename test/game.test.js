@@ -97,6 +97,22 @@ test('you cannot be hit while dashing, and dash has a cooldown', () => {
   assert.equal(S.hitPlayer(w, a, ball), true);
 });
 
+test('after a dive you lie on your stomach: hittable and helpless, then you get up', () => {
+  const w = duel(), a = w.players[0], hold = I({ throw: true, shovel: true });
+  run(w, { 1: I({ throw: true }) }, 0.3);
+  S.step(w, { 1: I({ dash: true, my: 1, throw: true }) }, DT);
+  assert.ok(a.dashT > 0 && !a.charging && a.ammo === 3); // the wind-up is lost, the snowball is not
+  run(w, { 1: hold }, a.stats.dashTime + 0.05);
+  assert.ok(a.dashT === 0 && a.proneT > 0);
+  assert.ok(!a.charging && w.balls.length === 0 && w.walls.length === 0 && w.piles.length === 0);
+  const y = a.y; run(w, { 1: I({ my: -1 }) }, 0.1); assert.ok(a.y >= y); // cannot run off
+  run(w, {}, a.stats.getUp); assert.equal(a.proneT, 0);
+  run(w, { 1: I({ throw: true }) }, 0.2); assert.ok(a.charging);
+  const v = duel(), b = v.players[0];
+  S.step(v, { 1: I({ dash: true, my: 1 }) }, DT); run(v, {}, b.stats.dashTime + 0.05);
+  assert.ok(b.proneT > 0 && S.hitPlayer(v, b, { vx: 1, vy: 0 }));
+});
+
 test('both hit at once is a draw', () => {
   const w = duel();
   for (const p of w.players) S.hitPlayer(w, p, { vx: 1, vy: 0 });

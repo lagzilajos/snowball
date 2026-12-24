@@ -7,7 +7,7 @@
 
   const BASE = {
     speed: 215, pocket: 3, scoop: 0.6, pileScoop: 0.14, throwSpeed: 1, chargeTime: 0.6, ballR: 8,
-    dashCd: 1.6, dashTime: 0.17, dashSpeed: 880, wallHp: 3, wallCd: 1.4, dig: 0.34,
+    dashCd: 1.6, dashTime: 0.26, dashSpeed: 620, getUp: 0.42, wallHp: 3, wallCd: 1.4, dig: 0.34,
     regen: 14, maxHearts: 3, split: 0, giantEvery: 0,
   };
 
@@ -32,7 +32,7 @@
       x: o.x ?? (o.side ? W - 220 : 220), y: o.y ?? 390 + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 130,
       vx: 0, vy: 0, face: o.side ? Math.PI : 0, ammo: o.ammo ?? stats.pocket, giant: false,
       charge: 0, charging: false, throwCd: 0, scoopT: 0, shovelT: 0, digT: 0, wallCd: 0,
-      dashT: 0, dashCd: 0, dx: 0, dy: 0, dashHeld: false, throwHeld: false, inv: 0, regenT: 0,
+      dashT: 0, proneT: 0, dashCd: 0, dx: 0, dy: 0, dashHeld: false, throwHeld: false, inv: 0, regenT: 0,
       down: false, out: false, reviveT: 0, throws: 0, action: '',
     };
   }
@@ -137,21 +137,32 @@
 
     const len = Math.hypot(input.mx, input.my) || 1, m = Math.min(1, len);
     const mx = (input.mx / len) * m, my = (input.my / len) * m;
-    const digging = input.shovel && !input.throw, scooping = input.scoop && !digging && !p.charging && p.ammo < s.pocket;
-    p.action = digging ? 'dig' : scooping ? 'scoop' : '';
 
-    if (input.dash && !p.dashHeld && p.dashCd <= 0) {
+    // Dash: a dive through the air, then lying on your stomach for a moment.
+    if (input.dash && !p.dashHeld && p.dashCd <= 0 && p.proneT <= 0) {
       const l = Math.hypot(mx, my);
       p.dx = l ? mx / l : Math.cos(p.face); p.dy = l ? my / l : Math.sin(p.face);
       p.dashT = s.dashTime; p.dashCd = s.dashCd;
       emit(w, 'dash', { x: p.x, y: p.y });
     }
     p.dashHeld = input.dash;
+    const lying = p.dashT > 0 || p.proneT > 0;
+    if (lying) { // hands are busy: drop any wind-up or shovelling
+      input = { ...input, throw: false, scoop: false, shovel: false };
+      p.charging = false; p.charge = 0; p.shovelT = p.digT = 0;
+    }
+
+    const digging = input.shovel && !input.throw, scooping = input.scoop && !digging && !p.charging && p.ammo < s.pocket;
+    p.action = digging ? 'dig' : scooping ? 'scoop' : '';
 
     if (p.dashT > 0) {
       p.dashT = Math.max(0, p.dashT - dt);
       p.vx = p.dx * s.dashSpeed; p.vy = p.dy * s.dashSpeed;
-      if (!p.dashT) { p.vx *= 0.25; p.vy *= 0.25; }
+      if (!p.dashT) { p.vx *= 0.4; p.vy *= 0.4; p.proneT = s.getUp; emit(w, 'flop', { x: p.x, y: p.y }); }
+    } else if (p.proneT > 0) {
+      p.proneT = Math.max(0, p.proneT - dt);
+      const k = Math.min(1, (onIce(w, p) ? 1 : 7) * dt); // belly slide, longer on ice
+      p.vx -= p.vx * k; p.vy -= p.vy * k;
     } else {
       const speed = s.speed * (p.action ? 0.4 : p.charging ? 0.75 : 1);
       const k = Math.min(1, (onIce(w, p) ? 1.7 : 15) * dt);
@@ -204,7 +215,7 @@
     const d = Math.hypot(b.vx, b.vy) || 1, k = b.giant ? 900 : 420;
     p.vx += (b.vx / d) * k; p.vy += (b.vy / d) * k;
     if (p.hearts <= 0) {
-      p.hearts = 0; p.shovelT = p.digT = 0; p.action = '';
+      p.hearts = 0; p.proneT = 0; p.shovelT = p.digT = 0; p.action = '';
       if (w.rule === 'team') { p.down = true; p.reviveT = 0; } else p.out = true;
       emit(w, 'knock', { x: p.x, y: p.y, side: p.side, id: p.id });
     } else emit(w, 'hit', { x: p.x, y: p.y, side: p.side, id: p.id });

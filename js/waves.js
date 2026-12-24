@@ -31,8 +31,8 @@
   const pct = (k, f) => s => { s[k] *= f; };
   const add = (k, n) => s => { s[k] += n; };
   const CARDS = [
-    { id: 'dashCd', icon: 'dash', name: 'Quick feet', text: 'Dash is ready 25% sooner', max: 4, apply: pct('dashCd', 0.75) },
-    { id: 'dashLen', icon: 'dash', name: 'Long slide', text: 'Dash goes 25% farther', max: 3, apply: pct('dashTime', 1.25) },
+    { id: 'dashCd', icon: 'dash', name: 'Quick feet', text: 'Dash sooner and get up faster', max: 4, apply: s => { s.dashCd *= 0.75; s.getUp *= 0.75; } },
+    { id: 'dashLen', icon: 'dash', name: 'Long slide', text: 'Dive 20% farther', max: 3, apply: pct('dashSpeed', 1.2) },
     { id: 'scoop', icon: 'scoop', name: 'Fast mittens', text: 'Pick up snowballs 30% faster', max: 4, apply: s => { s.scoop *= 0.7; s.pileScoop *= 0.7; } },
     { id: 'pocket', icon: 'pocket', name: 'Big pockets', text: 'Carry 2 more snowballs', max: 3, apply: add('pocket', 2) },
     { id: 'arm', icon: 'throw', name: 'Strong arm', text: 'Snowballs fly 18% faster', max: 4, apply: pct('throwSpeed', 1.18) },

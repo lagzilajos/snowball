@@ -14,6 +14,8 @@ A chaotic 2D snowball fight. Open `index.html` in a browser on a computer with a
 | Shovel (tap = wall, hold = pile) | Q | H | L |
 | Dash | Space | Space | M |
 
+Dashing is a belly dive: nothing can hit you in the air, but you need a moment to get up.
+
 Esc or P pauses.
 
 ## Changing things
