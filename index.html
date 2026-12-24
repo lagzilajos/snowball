@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snowball Chaos</title>
+<meta name="claude:search" content="A chaotic 2D snowball fight game seen from above, on a white snowfield edged with pine trees. Two people play on one keyboard, 1v1 or 2v2, or one person fights waves of bots with three hearts and picks upgrade cards between waves. Scoop snow, dig piles, build ice walls and dash out of the way. Arcade party game, dodgeball in the snow.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div id="score" aria-live="off"></div>
+  <nav><button id="soundBtn" aria-pressed="true">Sound on</button><button id="pauseBtn" hidden>Pause</button></nav>
+</header>
+<main id="stage">
+  <canvas id="field" width="1280" height="720" aria-label="Snowball field"></canvas>
+  <div id="banner" role="status" hidden><strong id="bannerText"></strong><span id="bannerSmall"></span></div>
+
+  <section class="screen" id="menu">
+    <h1>Snowball Chaos</h1>
+    <div class="modes">
+      <button data-mode="waves"><b>Solo waves</b><span>1 player against more and more bots</span><small id="best"></small></button>
+      <button data-mode="duel"><b>1v1</b><span>2 players, one keyboard, one hit wins the round</span></button>
+      <button data-mode="buddies"><b>2v2 rivals</b><span>2 players, each with a bot teammate</span></button>
+      <button data-mode="coop"><b>2v2 together</b><span>2 players against 2 bots</span></button>
+    </div>
+    <div class="keys">
+      <table>
+        <thead><tr><td></td><th>Solo</th><th>Player 1</th><th>Player 2</th></tr></thead>
+        <tbody>
+          <tr><th>Move</th><td>W A S D</td><td>W A S D</td><td>Arrows</td></tr>
+          <tr><th>Throw (hold = farther)</th><td>Left click</td><td>F</td><td>J</td></tr>
+          <tr><th>Pick up snow (hold)</th><td>E or right click</td><td>G</td><td>K</td></tr>
+          <tr><th>Shovel (tap = wall, hold = pile)</th><td>Q</td><td>H</td><td>L</td></tr>
+          <tr><th>Dash (nothing can hit you)</th><td>Space</td><td>Space</td><td>M</td></tr>
+        </tbody>
+      </table>
+      <p>In 2v2, stand next to a knocked-down teammate to pull them up. You need a keyboard to play.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="cards" hidden>
+    <h2>Pick an upgrade</h2><p id="cardsText"></p><div id="cardRow"></div>
+  </section>
+  <section class="screen" id="paused" hidden>
+    <h2>Paused</h2><div class="row"><button data-do="resume">Keep playing</button><button data-do="menu" class="quiet">Main menu</button></div>
+  </section>
+  <section class="screen" id="over" hidden>
+    <h2 id="overTitle"></h2><p id="overText"></p><div class="row"><button data-do="again">Play again</button><button data-do="menu" class="quiet">Main menu</button></div>
+  </section>
+</main>
+<script src="js/sim.js"></script>
+<script src="js/waves.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
