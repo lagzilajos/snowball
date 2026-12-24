@@ -13,6 +13,21 @@
   let game = null, world = null, phase = 'menu', timer = 0, tick = 0, paused = false, muted = false, acc = 0;
   let best = 0; try { best = +localStorage.getItem('snowball-best') || 0; } catch { /* storage can be blocked */ }
 
+  // ---------- pixel icons ----------
+  const HEART = ['.##...##.', '####.####', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....'];
+  const ICONS = {
+    dash: ['......##...', '#######.#..', '......#..#.', '####..#...#', '......#..#.', '#######.#..', '......##...'],
+    scoop: ['....###....', '...#####...', '...#####...', '....###....', '#.........#', '##.......##', '###########', '.#########.', '..#######..'],
+    pocket: ['..##...##..', '.####.####.', '.####.####.', '###########', '...........', '###########', '###########', '.#########.', '..#######..'],
+    throw: ['.......###.', '......#####', '..#...#####', '.#..#..###.', '#..#.......', '..#..#.....', '.#..#......', '...#.......', '..#........'],
+    ball: ['...#####...', '..#######..', '.##..#####.', '.#..######.', '.#.#######.', '.#########.', '.#########.', '..#######..', '...#####...'],
+    boot: ['..#####....', '..#####....', '...........', '..#####....', '..#####....', '..#######..', '..########.', '..########.', '...........', '.##########'],
+    heart: HEART,
+    split: ['........##.', '......#.##.', '....#......', '..#........', '##.#.#.#.##', '##.#.#.#.##', '..#........', '....#......', '......#.##.', '........##.'],
+    wall: ['#####.#####', '#####.#####', '...........', '##.#####.##', '##.#####.##', '...........', '#####.#####', '#####.#####'],
+    shovel: ['...#####...', '.....#.....', '.....#.....', '.....#.....', '.....#.....', '...#####...', '...#####...', '...#####...', '....###....', '.....#.....'],
+  };
+
   // ---------- screens ----------
   function show(id) {
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
@@ -26,7 +41,7 @@
     if (!game) return;
     if (game.mode === 'waves') {
       const p = world.players.find(q => q.side === 0), left = world.players.filter(q => q.side && S.standing(q)).length + world.reserve.length;
-      const hearts = Array.from({ length: p.stats.maxHearts }, (_, i) => `<svg viewBox="0 0 24 22" class="${i < p.hearts ? 'full' : ''}"><path d="M12 21C5 15 1 11 1 6.500A5.500 5.500 0 0 1 12 4a5.500 5.500 0 0 1 11 2.500C23 11 19 15 12 21z"/></svg>`).join('');
+      const hearts = Array.from({ length: p.stats.maxHearts }, (_, i) => window.View.icon(HEART, i < p.hearts ? 'full' : '')).join('');
       const html = `<span class="hearts" role="img" aria-label="${p.hearts} of ${p.stats.maxHearts} hearts">${hearts}</span><b>Wave ${game.wave}</b><span>${left} left</span>`;
       if (html !== game.hud) $('score').innerHTML = game.hud = html;
     } else {
@@ -84,18 +99,6 @@
   }
   function over(title, text) { phase = 'over'; $('overTitle').textContent = title; $('overText').textContent = text; show('over'); }
 
-  const ICONS = {
-    dash: '<path d="M4 14h18M2 24h16M6 34h14"/><circle cx="33" cy="24" r="10"/>',
-    scoop: '<path d="M8 26c0 10 7 15 16 15s16-5 16-15z"/><circle cx="24" cy="16" r="9"/>',
-    pocket: '<path d="M9 14h30v18c0 6-6 9-15 9S9 38 9 32z"/><path d="M9 22h30"/><circle cx="18" cy="9" r="5"/><circle cx="30" cy="9" r="5"/>',
-    throw: '<path d="M6 40L28 18M16 42l12-12M6 28l12-12"/><circle cx="35" cy="13" r="8"/>',
-    ball: '<circle cx="24" cy="24" r="17"/><path d="M14 20c2-5 5-7 9-7"/>',
-    boot: '<path d="M14 6h14v20l12 6c3 2 3 9 0 9H14z"/><path d="M14 14h14"/>',
-    heart: '<path d="M24 41C11 31 6 25 6 17a9 9 0 0 1 18-3 9 9 0 0 1 18 3c0 8-5 14-18 24z"/>',
-    split: '<path d="M6 24l22-12M6 24h24M6 24l22 12"/><circle cx="34" cy="9" r="6"/><circle cx="37" cy="24" r="6"/><circle cx="34" cy="39" r="6"/>',
-    wall: '<rect x="6" y="9" width="36" height="30" rx="3"/><path d="M6 19h36M6 29h36M24 9v10M15 19v10M33 19v10M24 29v10"/>',
-    shovel: '<path d="M24 5v22M17 5h14"/><path d="M14 27h20v8c0 5-10 9-10 9s-10-4-10-9z"/>',
-  };
   function pickCard() {
     const cards = V.drawCards(game.levels, Math.random, 3);
     if (!cards.length) return nextWave(null);
@@ -104,7 +107,7 @@
     $('cardsText').textContent = `Next is wave ${game.wave + 1}: ${n} ${n === 1 ? 'opponent' : 'opponents'}. You also get a heart back.`;
     $('cardRow').innerHTML = cards.map((c, i) => {
       const had = game.levels[c.id] || 0;
-      return `<button class="card" data-card="${i}"><svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[c.icon]}</svg><b>${c.name}</b><span>${c.text}</span><small>Press ${i + 1}${had ? ` · you have ${had}` : ''}</small></button>`;
+      return `<button class="card" data-card="${i}"><i>${window.View.icon(ICONS[c.icon])}</i><b>${c.name}</b><span>${c.text}</span><small>Press ${i + 1}${had ? ` · you have ${had}` : ''}</small></button>`;
     }).join('');
     show('cards'); document.activeElement?.blur(); // so Space can't pick a card by accident
     game.offerAt = performance.now();
@@ -187,7 +190,7 @@
   function resize() {
     const box = $('stage').getBoundingClientRect(), w = Math.max(1, Math.min(box.width, (box.height * S.W) / S.H)), dpr = Math.min(2, devicePixelRatio || 1);
     canvas.style.width = w + 'px'; canvas.style.height = (w * S.H) / S.W + 'px';
-    const px = Math.round(w * dpr); if (canvas.width !== px) { canvas.width = px; canvas.height = Math.round((px * S.H) / S.W); }
+    const px = 320 * Math.max(1, Math.ceil((w * dpr) / 320)); if (canvas.width !== px) { canvas.width = px; canvas.height = Math.round((px * S.H) / S.W); }
   }
   new ResizeObserver(resize).observe($('stage'));
 
