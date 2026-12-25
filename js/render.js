@@ -7,7 +7,9 @@
   const TEAM = [
     { c: '#e63b2e', d: '#a81f22', s: '#ffd23f' },
     { c: '#3568ea', d: '#1c3c9e', s: '#ff9ec4' },
+    { c: '#2fa84a', d: '#176130', s: '#d8f26b' }, // your bot buddy: same side as you, but green
   ];
+  const team = p => (p.name === 'Buddy' ? 2 : p.side);
   const THEMES = {
     camp: { ground: '#f7f9ff', soft: '#dde3fb', shade: '#b4bdf0', hill: '#ffffff' },
     lake: { ground: '#eaf6ff', soft: '#cbe6f7', shade: '#9cc4e6', hill: '#f8fdff' },
@@ -213,11 +215,11 @@
     if (side) g.rotate(Math.PI / 2); else if (a.look === 'down') g.rotate(Math.PI);
     // now "up" is the way the head points
     const tip = side ? -14 : -11; // fingertips
-    for (const hx of side ? [2] : [-6, 3]) { rect(g, hx - 1, tip, 5, 9, INK); rect(g, hx, tip + 3, 3, 6, TEAM[p.side].d); rect(g, hx, tip + 1, 3, 2, COMMON.m); }
-    g.drawImage(sprite(p.side, side ? 'right' : 'up', p.dashT > 0 ? 1 : 0, helmet, false), -SW / 2, -9);
+    for (const hx of side ? [2] : [-6, 3]) { rect(g, hx - 1, tip, 5, 9, INK); rect(g, hx, tip + 3, 3, 6, TEAM[team(p)].d); rect(g, hx, tip + 1, 3, 2, COMMON.m); }
+    g.drawImage(sprite(team(p), side ? 'right' : 'up', p.dashT > 0 ? 1 : 0, helmet, false), -SW / 2, -9);
     g.restore(); g.globalAlpha = 1;
     if (!p.dashT && Math.hypot(p.vx, p.vy) > 60) puff(p.x, p.y + 16, 1, 60, SHADE);
-    if (p.name) label(p.x, p.y - (side ? 54 : 70) - lift * PX, p.name, 20, TEAM[p.side].d);
+    if (p.name) label(p.x, p.y - (side ? 54 : 70) - lift * PX, p.name, 20, TEAM[team(p)].d);
   }
 
   function person(p, dt) {
@@ -229,24 +231,24 @@
     const beat = Math.floor(a.step) % 4, frame = [0, 1, 0, 2][beat], bob = moving && beat % 2 ? 1 : 0;
     const x = r0(p.x / PX), y = r0((p.y + 20) / PX); // x centre, y at the boots
     const side = a.look === 'left' || a.look === 'right', flip = a.look === 'left', dir = side ? 'right' : a.look;
-    const pic = sprite(p.side, dir, frame, p.helmet && p.hearts > 1, p.kind === 'bot' && p.side === 1);
+    const pic = sprite(team(p), dir, frame, p.helmet && p.hearts > 1, p.kind === 'bot' && p.side === 1);
     const lying = !flat && (p.dashT > 0 || p.proneT > p.stats.getUp * 0.3), rising = !flat && !lying && p.proneT > 0;
     blob(g, x + 1, y, flat || lying ? 10 : 7, 2, SHADE);
     if (lying) return dive(p, a, x, y);
 
     if (flat) {
       if (p.gone > 1.2 && Math.floor(p.gone * 14) % 2) return; // blink away
-      g.save(); g.translate(x, y - 5); g.rotate(p.side ? Math.PI / 2 : -Math.PI / 2); g.drawImage(sprite(p.side, 'down', 0, false, false), -SW / 2, -SH / 2 | 0); g.restore();
+      g.save(); g.translate(x, y - 5); g.rotate(p.side ? Math.PI / 2 : -Math.PI / 2); g.drawImage(sprite(team(p), 'down', 0, false, false), -SW / 2, -SH / 2 | 0); g.restore();
       if (!p.gone) for (let i = 0; i < 3; i++) { const q = t * 4 + i * 2.1; star(r0(x + (p.side ? 7 : -7) + Math.cos(q) * 5), r0(y - 14 + Math.sin(q) * 2)); }
       if (p.down) { rect(g, x - 8, y - 20, 16, 4, INK); rect(g, x - 7, y - 19, 14, 2, '#fff'); rect(g, x - 7, y - 19, 14 * p.reviveT / S.REVIVE_TIME, 2, '#ffb000'); }
-      if (p.name) label(p.x, p.y - 66, p.name, 20, TEAM[p.side].d);
+      if (p.name) label(p.x, p.y - 66, p.name, 20, TEAM[team(p)].d);
       return;
     }
 
     if (rising) { // on hands and knees: the legs are still tucked under
       g.globalAlpha = p.inv > 0 && Math.sin(t * 38) > 0.2 ? 0.35 : 1;
       g.save(); g.translate(x, y - 14); if (flip) g.scale(-1, 1); g.drawImage(pic, 0, 0, SW, 16, -SW / 2, 0, SW, 16); g.restore(); g.globalAlpha = 1;
-      if (p.name) label(p.x, p.y - 54, p.name, 20, TEAM[p.side].d);
+      if (p.name) label(p.x, p.y - 54, p.name, 20, TEAM[team(p)].d);
       return;
     }
 
@@ -276,7 +278,7 @@
       rect(g, x - 5, y + 8, 11, 1, SHADE); rect(g, x - 5, y + 8, 11 * ready, 1, ready >= 1 ? '#12805f' : '#5663b0');
     }
     if (p.charging) { rect(g, x - 7, y - 24, 14, 4, INK); rect(g, x - 6, y - 23, Math.max(1, 12 * p.charge), 2, p.charge >= 1 ? '#ff7a1a' : '#ffd23f'); }
-    if (p.name) label(p.x, p.y - (p.charging ? 80 : 66), p.name, 20, TEAM[p.side].d);
+    if (p.name) label(p.x, p.y - (p.charging ? 80 : 66), p.name, 20, TEAM[team(p)].d);
   }
 
   // Walls are drawn row by row, so you can stand inside a hideout. Each brick is 2x2 art pixels plus some height.

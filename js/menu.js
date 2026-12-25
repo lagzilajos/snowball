@@ -3,7 +3,7 @@
   const TREE = [
     { id: 'single', name: 'Single player', figs: '0', kids: [
       { mode: 'waves', name: '1 vs bots', text: 'Waves, bosses, cards', figs: '0-111' },
-      { mode: 'pair', name: '2 vs bots', text: 'A bot buddy helps you', figs: '00-111' }] },
+      { mode: 'pair', name: '2 vs bots', text: 'A bot buddy helps you', figs: '02-111' }] },
     { id: 'multi', name: 'Multiplayer', figs: '0-1', kids: [
       { id: 'local', name: 'Local', text: '2 players, one keyboard', kids: [
         { mode: 'duel', name: '1v1', text: 'One hit wins the round', figs: '0-1' },
