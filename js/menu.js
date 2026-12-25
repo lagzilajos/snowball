@@ -9,14 +9,14 @@
         { mode: 'duel', name: '1v1', text: 'One hit wins the round', figs: '0-1' },
         { mode: 'buddies', name: '2v2 rivals', text: 'You each get a bot', figs: '00-11' },
         { mode: 'coop', name: '2v2 together', text: 'Team up against 2 bots', figs: '00-11' }] },
-      { id: 'online', name: 'Online', text: 'Everyone on their own screen', kids: [
+      { id: 'online', name: 'Online', text: 'Play with a code', kids: [
         { host: 1, name: '1v1', text: 'You against a friend', figs: '0-1' },
         { host: 2, name: '2v2', text: 'Up to 4 players', figs: '00-11' },
         { join: true, name: 'Join a friend', text: 'Type their code' }] }] },
   ];
   const $ = id => document.getElementById(id), flat = [];
   (function walk(list) { for (const n of list) { n.key = flat.push(n) - 1; if (n.kids) walk(n.kids); } })(TREE);
-  let path = [], notes = {}, onPick = () => {};
+  let drawn = '', path = [], notes = {}, onPick = () => {};
 
   const figs = s => (s ? `<span class="figs">${[...s].map(f => (f === '-' ? root.Art.ball() : root.View.figure(+f, f === '1' ? 'flip' : ''))).join('')}</span>` : '');
   const locked = n => n.id === 'local' && !root.Touch.hasKeyboard();
@@ -28,8 +28,7 @@
   function render(focus) {
     const cols = [TREE, ...path.map(n => n.kids)];
     $('treeCols').innerHTML = cols.map((list, i) => `<div class="col${i === cols.length - 1 && i ? ' new' : ''}">${list.map(node).join('')}</div>`).join('');
-    if (focus !== undefined) document.querySelector(`[data-node="${focus}"]`)?.focus({ preventScroll: true });
-    if (path.length) $('treeCols').lastElementChild.scrollIntoView({ block: 'nearest' });
+    if (focus !== undefined && !root.Touch.active()) document.querySelector(`[data-node="${focus}"]`)?.focus({ preventScroll: true });
     lines();
   }
   function lines() {
@@ -44,7 +43,7 @@
         d += down ? `M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}` : `M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
       }
     });
-    $('lines').innerHTML = `<path class="under" d="${d}"/><path d="${d}"/>`;
+    if (d !== drawn) { drawn = d; $('lines').innerHTML = `<path class="under" d="${d}"/><path d="${d}"/>`; }
   }
   function click(key) {
     const n = flat[key]; if (!n) return;
@@ -59,5 +58,5 @@
   });
   new ResizeObserver(lines).observe($('tree'));
   document.fonts?.ready.then(lines);
-  root.Menu = { refresh: () => render(), init(pick) { onPick = pick; render(); }, note(n) { notes = n; render(); }, back() { if (!path.length) return; const was = path.pop(); render(was.key); } };
+  root.Menu = { lines, refresh: () => render(), init(pick) { onPick = pick; render(); }, note(n) { notes = n; render(); }, back() { if (!path.length) return; const was = path.pop(); render(was.key); } };
 })(window);

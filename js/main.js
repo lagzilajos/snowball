@@ -309,7 +309,22 @@
   });
 
   // ---------- loop ----------
+  // Nothing scrolls: a screen that is too tall for the window is drawn smaller until it fits.
+  function fit() {
+    const el = document.querySelector('.screen:not([hidden])'); if (!el) return;
+    const tooTall = () => { const css = getComputedStyle(el), kids = [...el.children].filter(k => k.offsetHeight), a = kids[0], z = kids[kids.length - 1]; return a && z.offsetTop + z.offsetHeight - a.offsetTop + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) > el.clientHeight + 1; };
+    let zoom = 1; el.style.zoom = ''; el.classList.remove('toolong');
+    while (tooTall() && zoom > 0.5) { zoom = Math.round((zoom - 0.03) * 100) / 100; el.style.zoom = zoom; }
+    if (tooTall()) el.classList.add('toolong'); // a tiny window: better to scroll than to be unreadable
+    if (el.id === 'menu') window.Menu.lines();
+  }
+  const screens = new MutationObserver(fit);
+  for (const el of document.querySelectorAll('.screen')) screens.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  document.fonts?.ready.then(fit);
+  document.addEventListener('touchmove', e => { if (!e.target.closest?.('.toolong')) e.preventDefault(); }, { passive: false });
+  addEventListener('focusout', () => scrollTo(0, 0)); // phones push the page up for their keyboard
   function resize() {
+    fit();
     const box = $('stage').getBoundingClientRect(), side = parseFloat(getComputedStyle($('stage')).paddingRight) || 0, w = Math.max(1, Math.min(box.width - side, (box.height * S.W) / S.H)), dpr = Math.min(2, devicePixelRatio || 1);
     canvas.style.width = w + 'px'; canvas.style.height = (w * S.H) / S.W + 'px';
     const px = 320 * Math.max(1, Math.ceil((w * dpr) / 320)); if (canvas.width !== px) { canvas.width = px; canvas.height = Math.round((px * S.H) / S.W); }

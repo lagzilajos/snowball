@@ -54,7 +54,6 @@
     for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, up);
   }
   pad.addEventListener('contextmenu', e => e.preventDefault());
-  document.addEventListener('touchmove', e => { if (pad.contains(e.target)) e.preventDefault(); }, { passive: false }); // no page scrolling while playing
 
   // Use whatever the player touched last: the screen, or a mouse and keyboard.
   addEventListener('pointerdown', e => { const now = e.pointerType === 'touch'; if (now !== on) { on = now; sync(); } }, true);
