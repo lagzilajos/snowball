@@ -127,6 +127,17 @@ test('you cannot be hit while dashing, and dash has a cooldown', () => {
   assert.equal(S.hitPlayer(w, a, ball), true);
 });
 
+test('jumping over a snowball: it flies on, and cannot hit you when you land on it', () => {
+  const w = duel(), [a, foe] = w.players;
+  S.step(w, { 1: I({ dash: true, my: 1 }) }, DT);
+  w.balls.push({ id: 99, side: 1, owner: foe.id, x: a.x + 30, y: a.y + 40, vx: -60, vy: 200, r: 8, t: 0, life: 3, hit: [] });
+  let jumps = 0, touching = false;
+  for (let i = 0; i < 40; i++) { S.step(w, {}, DT); jumps += w.events.filter(e => e.type === 'jump').length; w.events.length = 0; if (a.proneT > 0 && w.balls[0]) { w.balls[0].x = a.x; w.balls[0].y = a.y; touching = true; } }
+  assert.ok(jumps === 1 && touching && S.standing(a) && w.winner === null);
+  w.balls.push({ id: 100, side: 1, owner: foe.id, x: a.x, y: a.y, vx: -60, vy: 0, r: 8, t: 0, life: 3 });
+  S.step(w, {}, DT); assert.ok(!S.standing(a), 'a new ball still hits you on the ground');
+});
+
 test('after a dive you lie on your stomach: hittable and helpless, then you get up', () => {
   const w = duel(), a = w.players[0], hold = I({ throw: true, shovel: true });
   run(w, { 1: I({ throw: true }) }, 0.3);

@@ -185,6 +185,7 @@
       case 'break': puff(e.x, e.y, 28, 190, STUFF[e.mat][2]); shake = Math.max(shake, 6); break;
       case 'dig': puff(e.x, e.y, 5, 80, SHADE); break;
       case 'dash': puff(e.x, e.y + 14, 10, 90, SHADE); break;
+      case 'jump': say(e.x, e.y - 96, 'Jumped!', '#176130'); break;
       case 'flop': puff(e.x, e.y + 14, 16, 130, SHADE); mark(e.x, e.y + 16, 24); break;
       case 'empty': say(e.x, e.y - 72, 'No snow!'); break;
       case 'heal': say(e.x, e.y - 72, '+1 heart', '#a81f22'); break;
@@ -208,7 +209,7 @@
   function dive(p, a, x, y) {
     a.look = Math.abs(p.dx) >= Math.abs(p.dy) ? (p.dx < 0 ? 'left' : 'right') : p.dy < 0 ? 'up' : 'down';
     const side = a.look === 'left' || a.look === 'right', helmet = p.helmet && p.hearts > 1;
-    const lift = p.dashT > 0 ? r0(Math.sin((1 - p.dashT / p.stats.dashTime) * Math.PI) * 6) : 0;
+    const lift = p.dashT > 0 ? r0(Math.sin((1 - p.dashT / p.stats.dashTime) * Math.PI) * 13) : 0;
     g.globalAlpha = p.inv > 0 && Math.sin(t * 38) > 0.2 ? 0.35 : 1;
     g.save(); g.translate(x, y - 6 - lift);
     if (a.look === 'left') g.scale(-1, 1);

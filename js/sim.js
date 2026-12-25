@@ -8,7 +8,7 @@
 
   const BASE = {
     speed: 215, pocket: 3, scoop: 0.6, pileScoop: 0.14, throwSpeed: 1, chargeTime: 0.6, ballR: 8,
-    dashCd: 1.6, dashTime: 0.26, dashSpeed: 620, getUp: 0.42, wallHp: 1, wallCd: 1.4, dig: 0.34,
+    dashCd: 1.6, dashTime: 0.36, dashSpeed: 450, getUp: 0.42, wallHp: 1, wallCd: 1.4, dig: 0.34,
     regen: 14, maxHearts: 3, split: 0, giantEvery: 0,
     safe: 1.3, dmg: 1, wallDmg: 1, snackEvery: 0, diveBalls: 0, diveScoop: 0, startPile: 0, homing: 0, bomb: 0, shield: 0, buddies: 0,
   };
@@ -383,7 +383,9 @@
       }
     }
     for (const p of w.players) {
-      if (p.side !== b.side && sweep(px, py, b.x, b.y, p) < p.r + b.r && hitPlayer(w, p, b) && !b.giant) return false;
+      if (p.side === b.side || b.over === p.id || sweep(px, py, b.x, b.y, p) >= p.r + b.r) continue;
+      if (p.dashT > 0 && standing(p)) { b.over = p.id; emit(w, 'jump', { x: p.x, y: p.y, side: p.side }); continue; } // jumped over: this ball can't hit them on landing either
+      if (hitPlayer(w, p, b) && !b.giant) return false;
     }
     if (b.t >= b.life || b.x < -40 || b.x > W + 40 || b.y < 40 || b.y > H + 40) {
       emit(w, 'splat', { x: b.x, y: b.y, giant: b.giant });
