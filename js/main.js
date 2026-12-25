@@ -325,7 +325,7 @@
   addEventListener('focusout', () => scrollTo(0, 0)); // phones push the page up for their keyboard
   function resize() {
     fit();
-    const box = $('stage').getBoundingClientRect(), side = parseFloat(getComputedStyle($('stage')).paddingRight) || 0, w = Math.max(1, Math.min(box.width - side, (box.height * S.W) / S.H)), dpr = Math.min(2, devicePixelRatio || 1);
+    const box = $('stage').getBoundingClientRect(), css = getComputedStyle($('stage')), side = (parseFloat(css.paddingLeft) || 0) + (parseFloat(css.paddingRight) || 0), w = Math.max(1, Math.min(box.width - side, (box.height * S.W) / S.H)), dpr = Math.min(2, devicePixelRatio || 1);
     canvas.style.width = w + 'px'; canvas.style.height = (w * S.H) / S.W + 'px';
     const px = 320 * Math.max(1, Math.ceil((w * dpr) / 320)); if (canvas.width !== px) { canvas.width = px; canvas.height = Math.round((px * S.H) / S.W); }
   }

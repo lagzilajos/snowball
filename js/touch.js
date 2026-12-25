@@ -1,6 +1,6 @@
-// Phone and tablet controls: a stick that appears under your left thumb, and four buttons on the right.
+// Phone and tablet controls: a stick for your left thumb that never covers the field, and four buttons on the right.
 (function (root) {
-  const $ = id => document.getElementById(id), REACH = 46, AIM_FROM = 18, SHORTEST = 100;
+  const $ = id => document.getElementById(id), REACH = 32, AIM_FROM = 18, SHORTEST = 100;
   const stick = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, held = {}, timers = {};
   let aim = null, aimTimer = 0, on = matchMedia('(pointer: coarse)').matches, keys = false;
   const pad = $('pad'), zone = $('stickZone'), base = $('stick'), nub = $('nub'), sync = () => document.body.classList.toggle('touch', on);
@@ -18,12 +18,16 @@
     e.preventDefault(); zone.setPointerCapture(e.pointerId);
     base.style.transform = ''; const r = base.getBoundingClientRect();
     Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY });
-    base.classList.add('live'); base.style.transform = `translate(${e.clientX - r.left - r.width / 2}px, ${e.clientY - r.top - r.height / 2}px)`;
+    // The stick comes to your thumb, but stops at the edge of the field so it can't hide anyone.
+    const field = $('field').getBoundingClientRect(), beside = field.left >= r.width; let x = e.clientX, y = e.clientY;
+    if (beside) x = Math.min(x, field.left - r.width / 2 - 6); else y = Math.max(y, field.bottom + r.height / 2 + 10);
+    x = Math.max(x, r.width / 2 + 4); y = Math.min(y, innerHeight - r.height / 2 - 6);
+    base.classList.add('live'); base.style.transform = `translate(${x - r.left - r.width / 2}px, ${y - r.top - r.height / 2}px)`;
   });
   zone.addEventListener('pointermove', e => {
     if (e.pointerId !== stick.id) return;
     const dx = e.clientX - stick.ox, dy = e.clientY - stick.oy, d = Math.hypot(dx, dy) || 1, far = Math.min(d, REACH);
-    const push = d < 8 ? 0 : Math.min(1, d / (REACH * 0.7));
+    const push = d < 8 ? 0 : Math.min(1, d / 32);
     stick.x = dx / d * push; stick.y = dy / d * push;
     nub.style.transform = `translate(${dx / d * far}px, ${dy / d * far}px)`;
   });

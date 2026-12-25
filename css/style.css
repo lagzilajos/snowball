@@ -123,8 +123,8 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 .touch #help table, .touch .foot kbd { display: none; }
 .touch.mouseaim #pad { position: absolute; inset: 0; display: block; touch-action: none; }
 #stickZone { position: absolute; inset: 0 50% 0 0; touch-action: none; }
-#stick { position: absolute; left: 22px; bottom: 26px; width: 116px; height: 116px; display: grid; place-items: center; background: rgb(29 27 58 / .38); box-shadow: 0 -4px 0 rgb(29 27 58 / .7), 0 4px 0 rgb(29 27 58 / .7), -4px 0 0 rgb(29 27 58 / .7), 4px 0 0 rgb(29 27 58 / .7); opacity: .75; } #stick.live { opacity: 1; }
-#nub { width: 54px; height: 54px; background: #fff; box-shadow: var(--frame), inset 0 -6px 0 #b4bdf0; }
+#stick { position: absolute; left: calc((var(--left) - 88px) / 2); bottom: 22px; width: 88px; height: 88px; display: grid; place-items: center; background: rgb(29 27 58 / .38); box-shadow: 0 -4px 0 rgb(29 27 58 / .7), 0 4px 0 rgb(29 27 58 / .7), -4px 0 0 rgb(29 27 58 / .7), 4px 0 0 rgb(29 27 58 / .7); opacity: .75; } #stick.live { opacity: 1; }
+#nub { width: 40px; height: 40px; background: #fff; box-shadow: var(--frame), inset 0 -6px 0 #b4bdf0; }
 #buttons { position: absolute; right: 16px; bottom: 20px; display: grid; grid-template-columns: 78px 92px; gap: 14px; align-items: end; justify-items: end; }
 #buttons button { position: relative; width: 78px; height: 70px; min-height: 0; padding: 4px 0 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; font-size: 21px; line-height: 1; color: #fff; background: rgb(42 47 107 / .86); box-shadow: var(--frame), inset 0 -5px 0 #5a66bd; touch-action: none; transform: none; }
 #buttons i { display: grid; place-items: center; height: 36px; pointer-events: none; } #buttons i svg { height: 34px; width: auto; max-width: 56px; }
@@ -133,7 +133,7 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 #pad.empty [data-pad=throw] { opacity: .5; } #pad.empty [data-pad=scoop] { background: #14808f; box-shadow: 0 -4px 0 #fff, 0 4px 0 #fff, -4px 0 0 #fff, 4px 0 0 #fff; }
 #buttons .aiming::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; background: var(--red); box-shadow: 0 0 0 4px var(--ink); transform: rotate(var(--aim)) translateX(66px); }
 #turn { position: absolute; left: 0; right: 0; margin: 0; padding: 0 16px; top: calc(100vw * 9 / 16 + 16px); text-align: center; font-size: 21px; color: #9fd0c5; pointer-events: none; display: none; }
-@media (orientation: portrait) { .touch.mouseaim #stage { place-items: start center; } .touch.mouseaim #banner { bottom: auto; height: calc(100vw * 9 / 16); } .touch.mouseaim #turn { display: block; } .touch.mouseaim #banner strong { font-size: 15vw; } #stick { left: 26px; bottom: 56px; } #buttons { bottom: 40px; } }
+@media (orientation: portrait) { .touch.mouseaim #stage { place-items: start center; } .touch.mouseaim #banner { bottom: auto; height: calc(100vw * 9 / 16); } .touch.mouseaim #turn { display: block; } .touch.mouseaim #banner strong { font-size: 15vw; } body { --left: 150px; } #stick { bottom: 70px; } #buttons { bottom: 40px; } }
 @media (max-height: 480px) {
   .touch.mouseaim header { position: absolute; z-index: 2; left: env(safe-area-inset-left); right: env(safe-area-inset-right); min-height: 0; } .touch.mouseaim nav button, .touch.mouseaim .tag { opacity: .92; }
   header { min-height: 52px; padding: 7px 12px; } .tag { padding: 3px 12px 5px; font-size: 24px; } nav button { min-height: 44px; }
@@ -147,14 +147,18 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 }
 @media (max-width: 560px) { .touch #menu .bar { margin-bottom: 8px; } }
 @media (orientation: landscape) { /* the buttons get their own strip, so they never hide an opponent */
-  .touch.mouseaim #stage { padding-right: 206px; } .touch.mouseaim #banner { right: 206px; } .touch.mouseaim.touch header { padding-right: 14px; }
+  body { --left: max(106px, calc(env(safe-area-inset-left) + 52px)); --right: max(204px, calc(env(safe-area-inset-right) + 196px)); }
+  .touch.mouseaim { padding-left: 0; padding-right: 0; } .touch.mouseaim #stage { padding: 0 var(--right) 0 var(--left); } .touch.mouseaim #banner { left: var(--left); right: var(--right); }
+  #buttons { right: max(16px, env(safe-area-inset-right)); }
 }
 @media (max-height: 480px) {
   .touch #help > p { display: none; } #over [data-do=again][hidden] + button { grid-column: 1 / -1; }
 }
+@media (orientation: landscape) and (max-height: 480px) {
+  body { --right: max(158px, calc(env(safe-area-inset-right) + 128px)); }
+  #buttons { right: max(10px, calc(env(safe-area-inset-right) - 22px)); bottom: 14px; grid-template-columns: 62px 68px; gap: 12px; } #buttons button { width: 62px; height: 62px; font-size: 18px; } #buttons [data-pad=throw] { width: 68px; height: 78px; font-size: 21px; } #buttons i svg { max-width: 46px; height: 28px; } #buttons i { height: 30px; }
+}
 @media (orientation: landscape) and (max-width: 760px) {
-  .touch.mouseaim #stage { padding-right: 162px; } .touch.mouseaim #banner { right: 162px; }
-  #buttons { right: 12px; bottom: 16px; grid-template-columns: 62px 68px; gap: 12px; } #buttons button { width: 62px; height: 62px; font-size: 18px; } #buttons [data-pad=throw] { width: 68px; height: 78px; font-size: 21px; } #buttons i svg { max-width: 46px; height: 28px; } #buttons i { height: 30px; }
   #tree, #treeCols { gap: 30px; } #hub, #hubArt svg { width: 70px; height: 70px; } #hub b { font-size: 23px; } .node { width: 146px; padding-inline: 8px; } .node b { font-size: 22px; } .node small { font-size: 15px; }
 }
 @media (min-width: 600px) { .touch.mouseaim #turn { display: none; } }
