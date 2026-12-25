@@ -1,0 +1,84 @@
+// Packs a match into a small message (under 4 KB) and unpacks it on the other players' screens.
+// The host's computer runs the real game; everyone else only sends their controls.
+(function (root) {
+  const S = typeof module !== 'undefined' ? require('./sim.js') : root.Sim;
+  const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const MATS = ['snow', 'ice', 'wood'], ACTIONS = ['', 'dig', 'scoop'];
+  const r0 = Math.round, r2 = v => Math.round(v * 100) / 100;
+  const num = (v, lo = -9999, hi = 9999) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0); // messages come from other people: never trust them
+
+  function packBricks(list) { // 3 bricks per letter
+    let out = '';
+    for (let i = 0; i < list.length; i += 3) out += ABC[list[i] + (list[i + 1] || 0) * 4 + (list[i + 2] || 0) * 16];
+    return out;
+  }
+  function unpackBricks(text, n) {
+    const out = [];
+    for (const ch of String(text)) { const v = Math.max(0, ABC.indexOf(ch)); out.push(v & 3, (v >> 2) & 3, (v >> 4) & 3); }
+    while (out.length < n) out.push(0);
+    return out.slice(0, n);
+  }
+
+  const pack = w => ({
+    p: w.players.map(p => [p.side, r0(p.x), r0(p.y), r0(p.vx), r0(p.vy), r2(p.face), p.ammo, +p.giant, +p.charging, r2(p.charge), ACTIONS.indexOf(p.action), r2(p.dashT), r2(p.proneT), r2(p.dashCd), r2(p.inv), r2(p.dx), r2(p.dy), +p.down, +p.out, r2(p.reviveT), +(p.kind === 'human')]),
+    b: w.balls.slice(0, 24).map(b => [b.id, r0(b.x), r0(b.y), r0(b.vx), r0(b.vy), r0(b.r), +b.giant, r2(b.t), r2(b.life), b.side]),
+    w: w.walls.map(o => [o.id, o.side, r0(o.x), r0(o.y), MATS.indexOf(o.mat), o.tough, o.cols, o.rows, packBricks(o.bricks)]),
+    o: w.piles.map(o => [o.id, o.side, r0(o.x), r0(o.y), o.n]),
+    k: w.pickups.map(o => [o.side, r0(o.x), r0(o.y)]),
+    g: [w.wind, r2(w.windT)],
+  });
+
+  // Put a message into the local copy of the world. Positions glide there in glide().
+  function unpack(w, m) {
+    m.p.slice(0, w.players.length).forEach((a, i) => {
+      const p = w.players[i], first = p.tx === undefined;
+      p.tx = num(a[1]); p.ty = num(a[2]); p.sx = num(a[3]); p.sy = num(a[4]);
+      if (first || Math.hypot(p.tx - p.x, p.ty - p.y) > 150) { p.x = p.tx; p.y = p.ty; }
+      p.vx = p.sx; p.vy = p.sy; p.face = num(a[5]); p.ammo = num(a[6], 0, 9); p.giant = !!a[7]; p.charging = !!a[8]; p.charge = num(a[9], 0, 1); p.action = ACTIONS[a[10]] || '';
+      p.dashT = num(a[11], 0, 1); p.proneT = num(a[12], 0, 1); p.dashCd = num(a[13], 0, 9); p.inv = num(a[14], 0, 9); p.dx = num(a[15], -1, 1); p.dy = num(a[16], -1, 1);
+      p.down = !!a[17]; p.out = !!a[18]; p.reviveT = num(a[19], 0, 9); p.kind = a[20] ? 'human' : 'bot';
+    });
+    const old = new Map(w.balls.map(b => [b.id, b]));
+    w.balls = m.b.slice(0, 24).map(a => {
+      const was = old.get(a[0]), x = num(a[1]), y = num(a[2]);
+      return { id: a[0], x: was ? was.x + (x - was.x) * 0.3 : x, y: was ? was.y + (y - was.y) * 0.3 : y, vx: num(a[3]), vy: num(a[4]), r: num(a[5], 1, 40), giant: !!a[6], t: num(a[7], 0, 9), life: num(a[8], 0.1, 9), side: a[9] ? 1 : 0 };
+    });
+    w.walls = m.w.slice(0, 24).map(a => {
+      const cols = num(a[6], 1, 12) | 0, rows = num(a[7], 1, 16) | 0, bricks = unpackBricks(a[8], cols * rows);
+      return { id: a[0], side: a[1] ? 1 : 0, x: num(a[2]), y: num(a[3]), mat: MATS[a[4]] || 'snow', tough: num(a[5], 1, 3), cols, rows, hw: cols * S.BRICK / 2, hh: rows * S.BRICK / 2, bricks };
+    });
+    w.piles = m.o.slice(0, 20).map(a => ({ id: a[0], side: a[1] ? 1 : 0, x: num(a[2]), y: num(a[3]), n: num(a[4], 1, 10) | 0 }));
+    w.pickups = m.k.slice(0, 4).map(a => ({ side: a[0] ? 1 : 0, x: num(a[1]), y: num(a[2]) }));
+    w.wind = num(m.g[0], -400, 400); w.windT = num(m.g[1], 0, 9);
+  }
+
+  // Between messages: keep everything moving smoothly, and move yourself at once instead of waiting for the host.
+  function glide(w, dt, mine, input) {
+    w.players.forEach((p, i) => {
+      if (p.tx === undefined) return;
+      for (const k of ['dashT', 'proneT', 'dashCd', 'inv']) p[k] = Math.max(0, p[k] - dt);
+      p.tx += p.sx * dt; p.ty += p.sy * dt;
+      let pull = 14;
+      if (i === mine && input && S.standing(p) && !p.dashT && !p.proneT) {
+        const l = Math.max(1, Math.hypot(input.mx, input.my)), speed = p.stats.speed * (p.action ? 0.4 : p.charging ? 0.75 : 1);
+        p.vx = input.mx / l * speed; p.vy = input.my / l * speed;
+        p.x += p.vx * dt; p.y += p.vy * dt; pull = 5;
+      }
+      p.x += (p.tx - p.x) * Math.min(1, pull * dt); p.y += (p.ty - p.y) * Math.min(1, pull * dt);
+      p.x = S.clamp(p.x, p.side ? S.MID + S.GAP : S.EDGE, p.side ? S.W - S.EDGE : S.MID - S.GAP); p.y = S.clamp(p.y, S.TOP, S.BOTTOM);
+    });
+    for (const b of w.balls) { b.x += b.vx * dt; b.y += b.vy * dt; b.t = Math.min(b.life, b.t + dt); }
+  }
+
+  // What a friend's keyboard and mouse are doing. `d` counts dives so a quick tap is never missed.
+  const packInput = (i, dives) => [r2(i.mx), r2(i.my), i.aim ? r0(i.aim.x) : null, i.aim ? r0(i.aim.y) : null, +i.throw, +i.scoop, +i.shovel, dives];
+  function unpackInput(a, memory) {
+    if (!Array.isArray(a)) return S.IDLE;
+    const dives = num(a[7], 0, 1e9), dash = memory.dives !== undefined && dives !== memory.dives;
+    memory.dives = dives;
+    return { mx: num(a[0], -1, 1), my: num(a[1], -1, 1), aim: a[2] === null ? null : { x: num(a[2]), y: num(a[3]) }, throw: !!a[4], scoop: !!a[5], shovel: !!a[6], dash, cast: null };
+  }
+
+  const api = { pack, unpack, glide, packInput, unpackInput };
+  if (typeof module !== 'undefined') module.exports = api; else root.Net = api;
+})(this);

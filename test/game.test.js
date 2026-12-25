@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const S = require('../js/sim.js'), V = require('../js/waves.js'), B = require('../js/bots.js'), M = require('../js/maps.js');
+const S = require('../js/sim.js'), V = require('../js/waves.js'), B = require('../js/bots.js'), M = require('../js/maps.js'), N = require('../js/net.js');
 const DT = 1 / 60;
 
 const duel = (o = {}) => S.createWorld({ rule: 'duel', chaos: false, players: [{ side: 0, y: 400 }, { side: 1, y: 400 }], ...o });
@@ -125,6 +125,17 @@ test('you cannot be hit while dashing, and dash has a cooldown', () => {
   const cd = a.dashCd; S.step(w, { 1: I({ dash: true, my: 1 }) }, DT);
   assert.ok(cd > 0 && a.dashT === 0);
   assert.equal(S.hitPlayer(w, a, ball), true);
+});
+
+test('jumping over a snowball: it flies on, and cannot hit you when you land on it', () => {
+  const w = duel(), [a, foe] = w.players;
+  S.step(w, { 1: I({ dash: true, my: 1 }) }, DT);
+  w.balls.push({ id: 99, side: 1, owner: foe.id, x: a.x + 30, y: a.y + 40, vx: -60, vy: 200, r: 8, t: 0, life: 3, hit: [] });
+  let jumps = 0, touching = false;
+  for (let i = 0; i < 40; i++) { S.step(w, {}, DT); jumps += w.events.filter(e => e.type === 'jump').length; w.events.length = 0; if (a.proneT > 0 && w.balls[0]) { w.balls[0].x = a.x; w.balls[0].y = a.y; touching = true; } }
+  assert.ok(jumps === 1 && touching && S.standing(a) && w.winner === null);
+  w.balls.push({ id: 100, side: 1, owner: foe.id, x: a.x, y: a.y, vx: -60, vy: 0, r: 8, t: 0, life: 3 });
+  S.step(w, {}, DT); assert.ok(!S.standing(a), 'a new ball still hits you on the ground');
 });
 
 test('after a dive you lie on your stomach: hittable and helpless, then you get up', () => {
@@ -268,4 +279,41 @@ test('a buddy fights along, but the wave is lost when you go down', () => {
   const w = S.createWorld({ rule: 'waves', chaos: false, players: [{ side: 0, hearts: 1 }, V.makeBot(0.5, { side: 0 }), { side: 1 }] });
   S.hitPlayer(w, w.players[0], { vx: 1, vy: 0 }); S.step(w, {}, DT);
   assert.equal(w.winner, 1);
+});
+
+test('online: a busy match fits in one message and looks the same on the other side', () => {
+  let biggest = 0;
+  for (const map of M.MAPS) {
+    const make = seed => S.createWorld({ rule: 'team', map, seed, chaos: !!seed, players: [0, 1, 0, 1].map(side => V.makeBot(0.9, { side })) });
+    for (let seed = 1; seed <= 4; seed++) {
+      const w = make(seed), copy = make(0);
+      for (const p of w.players) p.skill = { ...p.skill, wall: 0.9, dodge: 0 };
+      for (let i = 0; i < 1500 && w.winner === null; i++) {
+        const inp = {}; for (const p of w.players) { inp[p.id] = B.think(w, p, DT); p.inv = 9; }
+        S.step(w, inp, DT);
+        const m = JSON.parse(JSON.stringify(N.pack(w)));
+        biggest = Math.max(biggest, JSON.stringify(m).length);
+        N.unpack(copy, m);
+      }
+      assert.deepEqual(copy.walls.map(o => o.bricks), w.walls.map(o => o.bricks));
+      assert.equal(copy.balls.length, w.balls.length);
+      for (let i = 0; i < 60; i++) N.glide(copy, DT, -1, null);
+      assert.ok(copy.players.every(p => Number.isFinite(p.x)));
+    }
+  }
+  assert.ok(biggest > 500 && biggest < 3300, 'biggest message: ' + biggest);
+});
+
+test('online: controls survive the trip, a quick dive counts once, junk is harmless', () => {
+  const send = (o, dives) => N.packInput({ ...S.IDLE, aim: { x: 700, y: 300 }, ...o }, dives), mem = {};
+  assert.equal(N.unpackInput(send({ mx: 1, throw: true }, 0), mem).dash, false);
+  const got = N.unpackInput(send({ mx: 1, throw: true }, 1), mem);
+  assert.ok(got.dash && got.throw && got.mx === 1 && got.aim.x === 700);
+  assert.equal(N.unpackInput(send({}, 1), mem).dash, false);
+  const thumb = N.unpackInput(JSON.parse(JSON.stringify(N.packInput({ ...S.IDLE, mx: 0.501234, my: -0.3 }, 1))), mem);
+  assert.ok(thumb.aim === null && thumb.mx === 0.5 && thumb.my === -0.3, 'a phone without a drag aims by itself');
+  assert.equal(N.unpackInput('nonsense', {}).mx, 0);
+  const bad = N.unpackInput([1e9, 'x', null, {}, 1, 1, 1, NaN], {});
+  assert.ok(bad.mx === 1 && bad.my === 0 && bad.aim === null);
+  assert.equal(N.unpackInput([0, 0, {}, 'y'], {}).aim.x, 0);
 });
