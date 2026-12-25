@@ -23,8 +23,8 @@
     o.type = type; o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + len);
     o.connect(env(vol, len, at)); o.start(at); o.stop(at + len);
   }
-  function hiss(freq, len, vol = 0.6, q = 1) {
-    const at = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+  function hiss(freq, len, vol = 0.6, q = 1, delay = 0) {
+    const at = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
     s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
     s.connect(f); f.connect(env(vol, len, at)); s.start(at); s.stop(at + len);
   }
@@ -42,6 +42,7 @@
     dash: () => hiss(2600, 0.2, 0.35, 1.5),
     flop: () => { hiss(380, 0.18, 0.8); tone('triangle', 190, 60, 0.14, 0.7); },
     roar: () => { tone('sawtooth', 120, 60, 0.5, 0.45); hiss(260, 0.5, 0.5, 2); },
+    huss: () => [0, 0.27, 0.54].forEach(d => { tone('sawtooth', 210, 95, 0.15, 0.5, d); hiss(420, 0.13, 0.7, 2, d); hiss(5200, 0.17, 0.9, 1.5, d + 0.1); }), // the Yeti: "huss huss huss"
     slam: () => { tone('triangle', 110, 35, 0.4, 1); hiss(300, 0.3, 0.9); },
     shield: () => { tone('sine', 1400, 700, 0.2, 0.4); hiss(3000, 0.12, 0.4, 3); },
     revive: () => [440, 660, 880].forEach((f, i) => tone('triangle', f, f, 0.14, 0.4, i * 0.07)),

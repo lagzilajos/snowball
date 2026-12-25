@@ -186,7 +186,7 @@
     if (p.cast) {
       p.castT -= dt * (angry ? 1.35 : 1);
       if (p.castT <= 0) { bossMove(w, p, p.cast, foe); p.cast = null; }
-    } else if (input.cast) { p.cast = input.cast; p.castT = WINDUP; emit(w, 'roar', { x: p.x, y: p.y }); }
+    } else if (input.cast) { p.cast = input.cast; p.castT = WINDUP; emit(w, 'roar', { x: p.x, y: p.y, boss: p.boss }); }
     const speed = p.cast ? 0 : p.stats.speed * (angry ? 1.3 : 1), k = Math.min(1, 6 * dt);
     p.vx += (input.mx * speed - p.vx) * k; p.vy += (input.my * speed - p.vy) * k;
     p.x = clamp(p.x + p.vx * dt, MID + 70, W - 60); p.y = clamp(p.y + p.vy * dt, TOP + 30, BOTTOM - 20);

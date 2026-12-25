@@ -165,14 +165,16 @@
   function mark(x, y, r) {
     for (let i = 0; i < 9; i++) { const a = Math.random() * 7, d = r * Math.random() * 1.6; rect(mg, (x + Math.cos(a) * d) / PX, (y + Math.sin(a) * d * 0.6) / PX, r > 20 ? 3 : 2, 1, i % 2 ? SHADE : SOFT); }
   }
-  const say = (x, y, text, col = '#1c3c9e') => floats.push({ x, y, text, col, t: 0 });
+  const say = (x, y, text, col = '#1c3c9e', wait = 0) => floats.push({ x, y: Math.max(56, y), text, col, t: -wait });
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
   function event(e) {
     switch (e.type) {
       case 'splat': puff(e.x, e.y, e.giant ? 34 : 9, e.giant ? 240 : 110, SHADE); mark(e.x, e.y, e.giant ? 32 : 11); if (e.giant) shake = Math.max(shake, 9); break;
       case 'shield': puff(e.x, e.y, 22, 170, '#6cc4e4'); say(e.x, e.y - 72, 'Blocked!'); break;
-      case 'roar': say(e.x, e.y - 150, pick(['GRRR!', 'RAAH!', 'BRRR!']), '#a81f22'); break;
+      case 'roar':
+        if (e.boss === 'yeti') { [-105, 0, 105].forEach((dx, i) => say(e.x + dx, e.y - (i % 2 ? 175 : 145), 'HUSS!', '#a81f22', i * 0.27)); break; }
+        say(e.x, e.y - 150, pick(['GRRR!', 'RAAH!', 'BRRR!']), '#a81f22'); break;
       case 'slam': puff(e.x, e.y + 30, 24, 200, SHADE); shake = Math.max(shake, 10); break;
       case 'hit': puff(e.x, e.y, 20, 190, SHADE); shake = Math.max(shake, 9); say(e.x, e.y - 72, pick(['Oof!', 'Ow!', 'Brrr!']), '#a81f22'); break;
       case 'knock': puff(e.x, e.y, 38, 260, SHADE); mark(e.x, e.y + 10, 26); shake = Math.max(shake, 15); say(e.x, e.y - 72, pick(['BONK!', 'SPLAT!', 'POW!', 'FWUMP!']), '#a81f22'); break;
@@ -398,7 +400,7 @@
     out.drawImage(low, 0, 0, cv.width, cv.height);
     const k = cv.width / W; out.setTransform(k, 0, 0, k, 0, 0); out.textAlign = 'center'; out.lineJoin = 'miter'; out.miterLimit = 2;
     floats = floats.filter(f => (f.t += dt) < 0.9);
-    for (const f of floats) label(f.x, f.y - Math.floor(f.t * 9) * PX, f.text, f.t < 0.06 ? 24 : 40, f.col);
+    for (const f of floats) if (f.t >= 0) label(f.x, f.y - Math.floor(f.t * 9) * PX, f.text, f.t < 0.06 ? 24 : 40, f.col);
     for (const o of texts) { out.font = `${Math.round(o.size * 1.3)}px "Jersey 10", monospace`; out.lineWidth = o.size / 4; out.strokeStyle = '#fff'; out.strokeText(o.text, o.x, o.y); out.fillStyle = o.col; out.fillText(o.text, o.x, o.y); }
   }
 

@@ -215,7 +215,7 @@
     } else if (phase === 'end' && (timer -= dt) <= 0) afterRound();
     for (const e of world.events) {
       window.View.event(e);
-      if (phase !== 'menu') window.Sfx.play(e.type);
+      if (phase !== 'menu') window.Sfx.play(e.type === 'roar' && e.boss === 'yeti' ? 'huss' : e.type);
       if (e.type === 'blizzard' && phase === 'play') { banner('Blizzard!', 'The wind is bending your throws'); timer = 1.6; }
     }
     world.events.length = 0;
