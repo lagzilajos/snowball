@@ -12,7 +12,7 @@ upgrade cards between waves (quicker dash, faster pickup, ...). Online with curs
 Shared keyboard throws auto-aim and curve when moving. Solo aims with the mouse (same as online will).
 Hold throw = farther. Dash cannot be hit. Pick 1 of 3 cards. Chaos: giant snowballs, ice, blizzards.
 
-**Not in this version:** phones/touch, accounts.
+**Not in this version:** accounts.
 
 **Approaches considered:** plain browser canvas (picked: opens by double click, nothing to install);
 a game library such as Phaser (more than needed); a downloadable engine game (harder to share and to put online).

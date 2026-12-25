@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Snowball Chaos</title>
-<meta name="claude:search" content="A chaotic 2D pixel art snowball fight game seen from above, on a white snowfield edged with pine trees. Two people play on one keyboard, friends play online with a code, or one person fights waves of bots with three hearts and picks upgrade cards between waves, with a boss every fifth wave. Three maps with breakable hideouts. Scoop snow, dig piles, build ice walls and dive out of the way. Arcade party game, dodgeball in the snow.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="A chaotic 2D pixel art snowball fight game seen from above, on a white snowfield edged with pine trees. Two people play on one keyboard, friends play online with a code, or one person fights waves of bots with three hearts and picks upgrade cards between waves, with a boss every fifth wave. Three maps with breakable hideouts. Scoop snow, dig piles, build ice walls and dive out of the way. Playable on phones with touch controls. Arcade party game, dodgeball in the snow.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -15,6 +15,13 @@
 </header>
 <main id="stage">
   <canvas id="field" width="1280" height="720" aria-label="Snowball field"></canvas>
+  <div id="pad">
+    <div id="stickZone"><div id="stick"><i id="nub"></i></div></div>
+    <p id="turn">Turn your phone sideways for a bigger field</p>
+    <div id="buttons" role="group" aria-label="Actions">
+      <button data-pad="dash"><i data-art="dashLen"></i>Dive</button><button data-pad="shovel"><i data-art="dig"></i>Shovel</button><button data-pad="scoop"><i data-art="scoop"></i>Snow</button><button data-pad="throw"><i data-art="ball"></i>Throw</button>
+    </div>
+  </div>
   <div id="banner" role="status" hidden><strong id="bannerText"></strong><span id="bannerSmall"></span></div>
 
   <section class="screen" id="menu">
@@ -25,6 +32,13 @@
   <section class="screen" id="help" hidden>
     <h2>Controls</h2>
     <div class="panel keys">
+      <dl class="touchhelp">
+        <dt>Move</dt><dd>Left thumb, anywhere on the left side</dd>
+        <dt>Throw</dt><dd>Hold for a farther throw, let go to throw. It aims for you. Drag the button to aim yourself.</dd>
+        <dt>Snow</dt><dd>Hold to pick up snowballs</dd>
+        <dt>Shovel</dt><dd>Tap for a wall, hold for a pile</dd>
+        <dt>Dive</dt><dd>Tap to jump out of the way, then get up</dd>
+      </dl>
       <table>
         <thead><tr><th>Controls</th><th>Solo and online</th><th class="p1">Player 1</th><th class="p2">Player 2</th></tr></thead>
         <tbody>
@@ -64,6 +78,7 @@
 <script src="js/art.js"></script>
 <script src="js/net.js"></script>
 <script src="js/online.js"></script>
+<script src="js/touch.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/main.js"></script>
 </body>

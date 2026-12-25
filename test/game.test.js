@@ -299,7 +299,10 @@ test('online: controls survive the trip, a quick dive counts once, junk is harml
   const got = N.unpackInput(send({ mx: 1, throw: true }, 1), mem);
   assert.ok(got.dash && got.throw && got.mx === 1 && got.aim.x === 700);
   assert.equal(N.unpackInput(send({}, 1), mem).dash, false);
+  const thumb = N.unpackInput(JSON.parse(JSON.stringify(N.packInput({ ...S.IDLE, mx: 0.501234, my: -0.3 }, 1))), mem);
+  assert.ok(thumb.aim === null && thumb.mx === 0.5 && thumb.my === -0.3, 'a phone without a drag aims by itself');
   assert.equal(N.unpackInput('nonsense', {}).mx, 0);
   const bad = N.unpackInput([1e9, 'x', null, {}, 1, 1, 1, NaN], {});
-  assert.ok(bad.mx === 1 && bad.my === 0 && bad.aim.x === 0);
+  assert.ok(bad.mx === 1 && bad.my === 0 && bad.aim === null);
+  assert.equal(N.unpackInput([0, 0, {}, 'y'], {}).aim.x, 0);
 });

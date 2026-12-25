@@ -71,12 +71,12 @@
   }
 
   // What a friend's keyboard and mouse are doing. `d` counts dives so a quick tap is never missed.
-  const packInput = (i, dives) => [i.mx, i.my, r0(i.aim.x), r0(i.aim.y), +i.throw, +i.scoop, +i.shovel, dives];
+  const packInput = (i, dives) => [r2(i.mx), r2(i.my), i.aim ? r0(i.aim.x) : null, i.aim ? r0(i.aim.y) : null, +i.throw, +i.scoop, +i.shovel, dives];
   function unpackInput(a, memory) {
     if (!Array.isArray(a)) return S.IDLE;
     const dives = num(a[7], 0, 1e9), dash = memory.dives !== undefined && dives !== memory.dives;
     memory.dives = dives;
-    return { mx: num(a[0], -1, 1), my: num(a[1], -1, 1), aim: { x: num(a[2]), y: num(a[3]) }, throw: !!a[4], scoop: !!a[5], shovel: !!a[6], dash, cast: null };
+    return { mx: num(a[0], -1, 1), my: num(a[1], -1, 1), aim: a[2] === null ? null : { x: num(a[2]), y: num(a[3]) }, throw: !!a[4], scoop: !!a[5], shovel: !!a[6], dash, cast: null };
   }
 
   const api = { pack, unpack, glide, packInput, unpackInput };

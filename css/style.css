@@ -110,8 +110,51 @@ tr > th:first-child { text-align: left; } tbody th { font-size: 23px; } th small
 .k-gold.card { box-shadow: 0 -4px 0 var(--sun), 0 4px 0 var(--sun), -4px 0 0 var(--sun), 4px 0 0 var(--sun), inset 0 -6px 0 var(--d), 0 0 0 10px rgb(255 210 63 / .28); }
 @media (max-width: 560px) { .bossbar { display: none; } }
 @media (max-width: 1130px) { #tree, #treeCols { gap: 44px; } #hub, #hubArt svg { width: 120px; height: 120px; } #hub b { font-size: 36px; } .node { width: 184px; } .node b { font-size: 27px; } .node small { font-size: 18px; } }
-@media (max-width: 860px) {
+@media (max-width: 860px) and (min-height: 481px) {
   #tree { flex: none; flex-direction: column; gap: 44px; min-height: 0; } .node:not(.leaf) { padding-bottom: 24px; } #menu .bar { flex: none; } #treeCols { width: 100%; flex-direction: column; gap: 44px; } .col { width: 100%; display: flex; justify-content: center; gap: 16px; } .node { flex: 0 1 236px; } .knob { right: calc(50% - 15px); top: auto; bottom: -17px; }
   #hub, #hubArt svg { width: 110px; height: 110px; } #hub b { font-size: 34px; } #menu { justify-content: flex-start; } @keyframes grow { from { transform: translateY(-30px); opacity: 0; } }
 }
-@media (max-width: 640px) { .bar { flex-wrap: wrap; gap: 12px; padding: 12px; } .bar > b { display: none; } #maps { flex-basis: 100%; gap: 10px; } .bar button.quiet { flex: 1; } .map { flex-direction: column; gap: 4px; padding-bottom: 6px; font-size: 19px; text-align: center; } .map img { width: 100%; } .col { gap: 10px; } .node { padding: 8px 6px; } .node:not(.leaf) { padding-bottom: 22px; } .node b { font-size: 24px; } .node small { font-size: 17px; } .figs svg { width: 22px; } .figs { height: 34px; } .figs svg[viewBox="0 0 7 7"] { width: 10px; margin: 0 2px 14px; } #codeBox, #codeInput { font-size: 56px; } }
+@media (max-width: 640px) and (min-height: 481px) { .bar { flex-wrap: wrap; gap: 12px; padding: 12px; } .bar > b { display: none; } #maps { flex-basis: 100%; gap: 10px; } .bar button.quiet { flex: 1; } .map { flex-direction: column; gap: 4px; padding-bottom: 6px; font-size: 19px; text-align: center; } .map img { width: 100%; } .col { gap: 10px; } .node { padding: 8px 6px; } .node:not(.leaf) { padding-bottom: 22px; } .node b { font-size: 24px; } .node small { font-size: 17px; } .figs svg { width: 22px; } .figs { height: 34px; } .figs svg[viewBox="0 0 7 7"] { width: 10px; margin: 0 2px 14px; } #codeBox, #codeInput { font-size: 56px; } }
+
+/* phones and tablets */
+html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.node.locked { opacity: .6; cursor: default; transform: none; }
+.touchhelp, #pad { display: none; } .touch .touchhelp { margin: 0; padding: 8px; display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; text-align: left; font-size: 23px; } .touchhelp dt { color: var(--sun); } .touchhelp dd { margin: 0; }
+.touch #help table, .touch .foot kbd { display: none; }
+.touch.mouseaim #pad { position: absolute; inset: 0; display: block; touch-action: none; }
+#stickZone { position: absolute; inset: 0 50% 0 0; touch-action: none; }
+#stick { position: absolute; left: 22px; bottom: 26px; width: 116px; height: 116px; display: grid; place-items: center; background: rgb(29 27 58 / .38); box-shadow: 0 -4px 0 rgb(29 27 58 / .7), 0 4px 0 rgb(29 27 58 / .7), -4px 0 0 rgb(29 27 58 / .7), 4px 0 0 rgb(29 27 58 / .7); opacity: .75; } #stick.live { opacity: 1; }
+#nub { width: 54px; height: 54px; background: #fff; box-shadow: var(--frame), inset 0 -6px 0 #b4bdf0; }
+#buttons { position: absolute; right: 16px; bottom: 20px; display: grid; grid-template-columns: 78px 92px; gap: 14px; align-items: end; justify-items: end; }
+#buttons button { position: relative; width: 78px; height: 70px; min-height: 0; padding: 4px 0 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; font-size: 21px; line-height: 1; color: #fff; background: rgb(42 47 107 / .86); box-shadow: var(--frame), inset 0 -5px 0 #5a66bd; touch-action: none; transform: none; }
+#buttons i { display: grid; place-items: center; height: 36px; pointer-events: none; } #buttons i svg { height: 34px; width: auto; max-width: 56px; }
+#buttons [data-pad=throw] { width: 92px; height: 92px; font-size: 25px; color: var(--ink); background: var(--sun); box-shadow: var(--frame), inset 0 -6px 0 #e09a00; } #buttons [data-pad=throw] i { height: 48px; } #buttons [data-pad=throw] i svg { height: 42px; }
+#buttons [data-pad=dash] { order: 0; } #buttons .down { filter: brightness(1.3); translate: 0 3px; }
+#pad.empty [data-pad=throw] { opacity: .5; } #pad.empty [data-pad=scoop] { background: #14808f; box-shadow: 0 -4px 0 #fff, 0 4px 0 #fff, -4px 0 0 #fff, 4px 0 0 #fff; }
+#buttons .aiming::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; background: var(--red); box-shadow: 0 0 0 4px var(--ink); transform: rotate(var(--aim)) translateX(66px); }
+#turn { position: absolute; left: 0; right: 0; margin: 0; padding: 0 16px; top: calc(100vw * 9 / 16 + 16px); text-align: center; font-size: 21px; color: #9fd0c5; pointer-events: none; display: none; }
+@media (orientation: portrait) { .touch.mouseaim #stage { place-items: start center; } .touch.mouseaim #banner { bottom: auto; height: calc(100vw * 9 / 16); } .touch.mouseaim #turn { display: block; } .touch.mouseaim #banner strong { font-size: 15vw; } #stick { left: 26px; bottom: 56px; } #buttons { bottom: 40px; } }
+@media (max-height: 480px) {
+  .touch.mouseaim header { position: absolute; z-index: 2; left: env(safe-area-inset-left); right: env(safe-area-inset-right); min-height: 0; } .touch.mouseaim nav button, .touch.mouseaim .tag { opacity: .92; }
+  header { min-height: 52px; padding: 7px 12px; } .tag { padding: 3px 12px 5px; font-size: 24px; } nav button { min-height: 44px; }
+  .screen { padding: 10px 14px; gap: 10px; } h1 { font-size: 46px; margin: 0; } h2, .box h2 { font-size: 36px; margin-bottom: 6px; } h1, h2 { text-shadow: var(--outline), 0 5px 0 var(--red), 0 8px 0 var(--ink); }
+  #tree { flex: none; min-height: 190px; } #tree, #treeCols { gap: 38px; } #hub, #hubArt svg { width: 88px; height: 88px; } #hub b { font-size: 28px; }
+  .col { gap: 14px; } .node { width: 164px; min-height: 50px; padding: 5px 10px 8px; } .node .figs { display: none; } .node b { font-size: 24px; } .node small { font-size: 16px; } .knob { right: -17px; width: 26px; height: 26px; top: calc(50% - 13px); font-size: 24px; line-height: 21px; }
+  #menu .bar { flex: none; padding: 7px 12px; gap: 12px; } .bar > b { display: none; } .map { flex-direction: row; padding: 0 8px 0 0; font-size: 18px; } .map img { width: 62px; } .bar button.quiet { min-height: 44px; padding: 4px 14px 8px; font-size: 22px; }
+  .box { width: min(520px, 100%); padding: 16px 20px; gap: 12px; } .box p { font-size: 20px; } #codeBox, #codeInput { font-size: 46px; padding: 2px 0 6px; } #over .box, #paused .box { grid-template-columns: 1fr 1fr; } #over h2, #over p, #over .owned, #paused h2, #paused .owned, #paused [data-do=resume] { grid-column: 1 / -1; } #joinForm { grid-template-columns: 1fr auto; }
+  .scene { display: none; } .card { gap: 5px; padding: 8px 10px; } .card > b { margin: 0; font-size: 25px; } .what { min-height: 0; font-size: 18px; } .kind { font-size: 17px; } .stat { font-size: 17px; padding: 5px; } .stat em { font-size: 21px; } #cardRow { gap: 18px; margin: 0; } #cards .owned { gap: 9px; } .own { width: 36px; height: 36px; } .own svg { width: 28px; height: 28px; }
+  .touch .touchhelp { font-size: 19px; gap: 4px 16px; padding: 4px 8px; }
+}
+@media (max-width: 560px) { .touch #menu .bar { margin-bottom: 8px; } }
+@media (orientation: landscape) { /* the buttons get their own strip, so they never hide an opponent */
+  .touch.mouseaim #stage { padding-right: 206px; } .touch.mouseaim #banner { right: 206px; } .touch.mouseaim.touch header { padding-right: 14px; }
+}
+@media (max-height: 480px) {
+  .touch #help > p { display: none; } #over [data-do=again][hidden] + button { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (max-width: 760px) {
+  .touch.mouseaim #stage { padding-right: 162px; } .touch.mouseaim #banner { right: 162px; }
+  #buttons { right: 12px; bottom: 16px; grid-template-columns: 62px 68px; gap: 12px; } #buttons button { width: 62px; height: 62px; font-size: 18px; } #buttons [data-pad=throw] { width: 68px; height: 78px; font-size: 21px; } #buttons i svg { max-width: 46px; height: 28px; } #buttons i { height: 30px; }
+  #tree, #treeCols { gap: 30px; } #hub, #hubArt svg { width: 70px; height: 70px; } #hub b { font-size: 23px; } .node { width: 146px; padding-inline: 8px; } .node b { font-size: 22px; } .node small { font-size: 15px; }
+}
+@media (min-width: 600px) { .touch.mouseaim #turn { display: none; } }

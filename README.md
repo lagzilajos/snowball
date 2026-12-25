@@ -1,6 +1,6 @@
 # Snowball Chaos
 
-A chaotic 2D snowball fight. Open `index.html` in a browser on a computer with a keyboard. Nothing to install.
+A chaotic 2D snowball fight. Open `index.html` in a browser, on a computer, phone or tablet. Nothing to install.
 
 - **Solo waves:** you against more and better bots, 3 hearts, an upgrade card after each wave, and a boss every 5th wave that pays out a gold card
 - **1v1:** two players on one keyboard, one hit wins the round, first to 5
@@ -16,6 +16,8 @@ A chaotic 2D snowball fight. Open `index.html` in a browser on a computer with a
 | Shovel (tap = wall, hold = pile) | Q | H | L |
 | Dash | Space | Space | M |
 
+**On a phone or tablet:** left thumb moves, buttons on the right do the rest. Throw aims by itself; drag the button to aim. Single player and online work; the local modes need a keyboard.
+
 Dashing is a belly dive: nothing can hit you in the air, but you need a moment to get up.
 
 Esc or P pauses. Online keeps going while your pause menu is open.
@@ -29,6 +31,7 @@ Three maps, each with hideouts. Walls and hideouts lose a bite where a snowball 
 - `js/waves.js`: wave difficulty, bosses and the upgrade cards
 - `js/bots.js`: how the computer players think
 - `js/render.js`, `js/audio.js`, `js/main.js`: drawing, sounds, menus and controls
+- `js/touch.js`: phone controls
 - `js/menu.js`: the menu tree
 - `js/net.js`, `js/online.js`: online play. The host's browser runs the match and shares it about 20 times a second
 - `js/art.js`: the card and menu pictures, drawn with letters

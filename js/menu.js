@@ -9,7 +9,7 @@
         { mode: 'duel', name: '1v1', text: 'One hit wins the round', figs: '0-1' },
         { mode: 'buddies', name: '2v2 rivals', text: 'You each get a bot', figs: '00-11' },
         { mode: 'coop', name: '2v2 together', text: 'Team up against 2 bots', figs: '00-11' }] },
-      { id: 'online', name: 'Online', text: 'Everyone on their own computer', kids: [
+      { id: 'online', name: 'Online', text: 'Everyone on their own screen', kids: [
         { host: 1, name: '1v1', text: 'You against a friend', figs: '0-1' },
         { host: 2, name: '2v2', text: 'Up to 4 players', figs: '00-11' },
         { join: true, name: 'Join a friend', text: 'Type their code' }] }] },
@@ -19,7 +19,9 @@
   let path = [], notes = {}, onPick = () => {};
 
   const figs = s => (s ? `<span class="figs">${[...s].map(f => (f === '-' ? root.Art.ball() : root.View.figure(+f, f === '1' ? 'flip' : ''))).join('')}</span>` : '');
+  const locked = n => n.id === 'local' && !root.Touch.hasKeyboard();
   function node(n) {
+    if (locked(n)) return `<button class="node locked" disabled><span class="say"><b>${n.name}</b><small>Needs a keyboard</small></span></button>`;
     const isOpen = path.includes(n), note = notes[n.mode];
     return `<button class="node${n.kids ? '' : ' leaf'}" data-node="${n.key}"${n.kids ? ` aria-expanded="${isOpen}"` : ''}>${figs(n.figs)}<span class="say"><b>${n.name}</b>${n.text ? `<small>${n.text}</small>` : ''}${note ? `<small class="best">${note}</small>` : ''}</span>${n.kids ? `<i class="knob" aria-hidden="true">${isOpen ? '-' : '+'}</i>` : ''}</button>`;
   }
@@ -57,5 +59,5 @@
   });
   new ResizeObserver(lines).observe($('tree'));
   document.fonts?.ready.then(lines);
-  root.Menu = { init(pick) { onPick = pick; render(); }, note(n) { notes = n; render(); }, back() { if (!path.length) return; const was = path.pop(); render(was.key); } };
+  root.Menu = { refresh: () => render(), init(pick) { onPick = pick; render(); }, note(n) { notes = n; render(); }, back() { if (!path.length) return; const was = path.pop(); render(was.key); } };
 })(window);

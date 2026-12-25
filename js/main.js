@@ -1,6 +1,6 @@
 // Menus, keyboard and mouse, and the match flow.
 (function () {
-  const S = window.Sim, V = window.Waves, B = window.Bots, A = window.Art, P = window.View, MAPS = window.Maps.MAPS, N = window.Net, O = window.Online, $ = id => document.getElementById(id);
+  const S = window.Sim, V = window.Waves, B = window.Bots, A = window.Art, P = window.View, MAPS = window.Maps.MAPS, N = window.Net, O = window.Online, T = window.Touch, $ = id => document.getElementById(id);
   const STEP = 1 / 60, POINTS = 5;
   const KEYS = [ // physical key positions, so other keyboard layouts work too
     { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', throw: 'KeyF', scoop: 'KeyG', shovel: 'KeyH', dash: 'Space' },
@@ -24,7 +24,7 @@
     document.body.classList.toggle('atmenu', id === 'menu');
     document.body.classList.toggle('mouseaim', !id && !!game && (game.waves || !!net));
     $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over' || id === 'lobby';
-    if (id) $(id).querySelector('button')?.focus({ preventScroll: true });
+    if (id && !T.active()) $(id).querySelector('button')?.focus({ preventScroll: true });
   }
   function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!'); if (text !== $('bannerText').textContent) { $('bannerText').textContent = text; $('bannerText').style.animation = 'none'; void $('bannerText').offsetWidth; $('bannerText').style.animation = ''; } $('bannerSmall').textContent = small; }
   const owned = () => V.CARDS.filter(c => game?.levels[c.id]).map(c => `<span class="own k-${c.kind}" title="${c.name}">${A.card(c.id)}<b>${game.levels[c.id]}</b></span>`).join('');
@@ -133,8 +133,8 @@
   }
   function setPaused(on, auto = false) {
     if (!game || !LIVE.includes(phase) || paused === on) return;
-    if (on && auto && net) { held.clear(); mouse.left = mouse.right = false; return; } // a friend is waiting: online never pauses by itself
-    paused = on; held.clear(); mouse.left = mouse.right = false;
+    if (on && auto && net) { T.reset(); held.clear(); mouse.left = mouse.right = false; return; } // a friend is waiting: online never pauses by itself
+    T.reset(); paused = on; held.clear(); mouse.left = mouse.right = false;
     if (!on) return show(null);
     $('pausedTitle').textContent = net ? 'Still playing!' : 'Paused'; $('restartBtn').hidden = !!net;
     $('pausedOwn').innerHTML = owned(); show('paused');
@@ -233,7 +233,10 @@
     }
     if (m.ov && phase !== 'over') { banner(''); paused = false; over(String(m.ov[0]).slice(0, 40), `${String(m.ov[1]).slice(0, 60)} The host can start another match.`); }
   }
-  const myInput = () => (paused ? { ...S.IDLE, aim: mouse } : { ...readKeys(SOLO), aim: mouse, throw: mouse.left, scoop: mouse.right || held.has(SOLO.scoop) });
+  const myInput = () => {
+    if (T.active()) return paused ? S.IDLE : T.read(myself());
+    return paused ? { ...S.IDLE, aim: mouse } : { ...readKeys(SOLO), aim: mouse, throw: mouse.left, scoop: mouse.right || held.has(SOLO.scoop) };
+  };
   function guestStep(dt, now) {
     const input = myInput();
     if (input.dash && !net.dashWas) net.dives++;
@@ -254,6 +257,7 @@
   }
 
   // ---------- input ----------
+  const myself = () => (net ? world.players[net.me] : world.players.find(p => p.kind === 'human'));
   const readKeys = k => ({
     mx: held.has(k.right) - held.has(k.left), my: held.has(k.down) - held.has(k.up), aim: null,
     throw: held.has(k.throw), scoop: held.has(k.scoop), shovel: held.has(k.shovel), dash: held.has(k.dash),
@@ -263,7 +267,7 @@
     for (const p of world.players) {
       if (p.kind === 'bot') { out[p.id] = B.think(world, p, STEP); continue; }
       if (net) { const i = world.players.indexOf(p); out[p.id] = i === net.me ? myInput() : N.unpackInput(net.inputs?.[net.slots[i]], net.memory[net.slots[i]] ||= {}); continue; }
-      if (game.waves) out[p.id] = { ...readKeys(SOLO), aim: mouse, throw: mouse.left, scoop: mouse.right || held.has(SOLO.scoop) };
+      if (game.waves) out[p.id] = myInput();
       else out[p.id] = readKeys(KEYS[n++]);
     }
     return out;
@@ -285,7 +289,7 @@
     mouse.x = ((e.clientX - r.left) / r.width) * S.W; mouse.y = ((e.clientY - r.top) / r.height) * S.H;
   });
   $('stage').addEventListener('mousedown', e => {
-    if (e.target.closest('button') || !['play', 'guest'].includes(phase) || paused) return;
+    if (T.active() || e.target.closest('button') || !['play', 'guest'].includes(phase) || paused) return;
     if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true;
   });
   addEventListener('mouseup', e => { if (e.button === 0) mouse.left = false; if (e.button === 2) mouse.right = false; });
@@ -306,7 +310,7 @@
 
   // ---------- loop ----------
   function resize() {
-    const box = $('stage').getBoundingClientRect(), w = Math.max(1, Math.min(box.width, (box.height * S.W) / S.H)), dpr = Math.min(2, devicePixelRatio || 1);
+    const box = $('stage').getBoundingClientRect(), side = parseFloat(getComputedStyle($('stage')).paddingRight) || 0, w = Math.max(1, Math.min(box.width - side, (box.height * S.W) / S.H)), dpr = Math.min(2, devicePixelRatio || 1);
     canvas.style.width = w + 'px'; canvas.style.height = (w * S.H) / S.W + 'px';
     const px = 320 * Math.max(1, Math.ceil((w * dpr) / 320)); if (canvas.width !== px) { canvas.width = px; canvas.height = Math.round((px * S.H) / S.W); }
   }
@@ -340,13 +344,16 @@
     if (phase === 'guest') guestStep(dt, now);
     else if (!paused || net) { acc += dt; while (acc >= STEP) { acc -= STEP; update(STEP); } }
     hostSend(now);
-    window.View.draw(world, paused && !net ? 0 : dt, (game?.waves || net) && ['play', 'guest'].includes(phase) && !paused ? mouse : null);
+    const live = (game?.waves || net) && ['play', 'guest'].includes(phase) && !paused, me = live && T.active() ? myself() : null;
+    if (me) $('pad').classList.toggle('empty', me.ammo === 0);
+    window.View.draw(world, paused && !net ? 0 : dt, live ? (T.active() ? T.aimFrom(me, 240) : mouse) : null);
     requestAnimationFrame(frame);
   }
   $('soundBtn').innerHTML = A.sound(true); $('pauseBtn').innerHTML = A.pause();
   P.init(canvas);
   $('maps').innerHTML = MAPS.map((m, i) => `<button class="map" data-map="${i}"><img src="${P.preview(m)}" alt=""><b>${m.name}</b></button>`).join('');
   $('hubArt').innerHTML = A.ball();
+  for (const b of document.querySelectorAll('[data-pad] i')) b.innerHTML = b.dataset.art === 'ball' ? A.ball() : A.card(b.dataset.art);
   $('joinForm').addEventListener('submit', e => { e.preventDefault(); window.Sfx.start(); joinGame($('codeInput').value); });
   window.Menu.init(n => (n.mode ? start(n.mode) : n.host ? hostGame(n.host) : askCode()));
   O.open(); // get the connection ready early
