@@ -1,6 +1,6 @@
 // Menus, keyboard and mouse, and the match flow.
 (function () {
-  const S = window.Sim, V = window.Waves, B = window.Bots, A = window.Art, P = window.View, MAPS = window.Maps.MAPS, $ = id => document.getElementById(id);
+  const S = window.Sim, V = window.Waves, B = window.Bots, A = window.Art, P = window.View, MAPS = window.Maps.MAPS, N = window.Net, O = window.Online, $ = id => document.getElementById(id);
   const STEP = 1 / 60, POINTS = 5;
   const KEYS = [ // physical key positions, so other keyboard layouts work too
     { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', throw: 'KeyF', scoop: 'KeyG', shovel: 'KeyH', dash: 'Space' },
@@ -12,14 +12,18 @@
   const canvas = $('field'), held = new Set(), mouse = { x: 900, y: 380, left: false, right: false };
   let game = null, world = null, phase = 'menu', timer = 0, tick = 0, paused = false, muted = false, acc = 0;
   let mapPick = 0; try { mapPick = Math.min(MAPS.length - 1, +localStorage.getItem('snowball-map') || 0); } catch { /* fine */ }
-  let best = 0; try { best = +localStorage.getItem('snowball-best') || 0; } catch { /* storage can be blocked */ }
+  const BEST = { waves: 'snowball-best', pair: 'snowball-best-pair' }, best = { waves: 0, pair: 0 };
+  for (const k in BEST) try { best[k] = +localStorage.getItem(BEST[k]) || 0; } catch { /* storage can be blocked */ }
+  let net = null; // online: { host, code, size, slots, ... }
+
+  const LIVE = ['ready', 'play', 'end', 'guest'];
 
   // ---------- screens ----------
   function show(id) {
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
     document.body.classList.toggle('atmenu', id === 'menu');
-    document.body.classList.toggle('mouseaim', !id && !!game && game.mode === 'waves');
-    $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over';
+    document.body.classList.toggle('mouseaim', !id && !!game && (game.waves || !!net));
+    $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over' || id === 'lobby';
     if (id) $(id).querySelector('button')?.focus({ preventScroll: true });
   }
   function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!'); if (text !== $('bannerText').textContent) { $('bannerText').textContent = text; $('bannerText').style.animation = 'none'; void $('bannerText').offsetWidth; $('bannerText').style.animation = ''; } $('bannerSmall').textContent = small; }
@@ -30,7 +34,7 @@
   }
   function hud() {
     if (!game) return;
-    if (game.mode === 'waves') {
+    if (game.waves) {
       const p = world.players.find(q => q.kind === 'human'), boss = world.players.find(q => q.boss), left = world.players.filter(q => q.side && !q.boss && S.standing(q)).length + world.reserve.length;
       const total = boss || game.bossGone ? left : V.waveCount(game.wave), hearts = Array.from({ length: p.stats.maxHearts }, (_, i) => A.heart(i < p.hearts)).join('');
       const foes = total > 10 ? `${P.face(1)}<b>${left} left</b>` : Array.from({ length: total }, (_, i) => P.face(1, i < left ? '' : 'gone')).join('');
@@ -46,22 +50,23 @@
   // ---------- match flow ----------
   function start(mode) {
     window.Sfx.start();
-    game = { mode, score: [0, 0], wave: 1, hearts: S.BASE.maxHearts, levels: {}, names: mode === 'coop' ? ['You two', 'Bots'] : ['Red', 'Blue'] };
+    game = { mode, waves: mode === 'waves' || mode === 'pair', score: [0, 0], wave: 1, hearts: S.BASE.maxHearts, levels: {}, names: mode === 'coop' ? ['You two', 'Bots'] : ['Red', 'Blue'] };
     newRound();
   }
   function newRound() {
     const seed = Math.floor(Math.random() * 2 ** 31), buddy = side => V.makeBot(0.45, { side, name: 'Bot' });
     // Solo moves on to the next map after every boss.
-    const map = MAPS[(mapPick + (game.mode === 'waves' ? Math.floor((game.wave - 1) / 5) : 0)) % MAPS.length], opts = { seed, map };
-    if (game.mode === 'waves') {
-      const bots = V.waveSpec(game.wave), stats = V.statsFor(S.BASE, game.levels), pals = Array.from({ length: stats.buddies }, () => V.makeBot(0.4 + game.wave * 0.02, { side: 0, name: 'Buddy' }));
+    const map = MAPS[(mapPick + (game.waves ? Math.floor((game.wave - 1) / 5) : 0)) % MAPS.length], opts = { seed, map };
+    if (net) Object.assign(opts, { rule: net.size === 1 ? 'duel' : 'team', players: Array.from({ length: net.size * 2 }, (_, i) => (net.slots[i] ? { side: i % 2, name: i === net.me ? 'You' : 'P' + (i + 1) } : buddy(i % 2))) });
+    else if (game.waves) {
+      const bots = V.waveSpec(game.wave), stats = V.statsFor(S.BASE, game.levels), pals = Array.from({ length: stats.buddies + (game.mode === 'pair') }, () => V.makeBot(0.4 + game.wave * 0.02, { side: 0, name: 'Buddy' }));
       game.boss = V.bossFor(game.wave); game.bossGone = !!game.boss;
       Object.assign(opts, { rule: 'waves', cap: 8, reserve: bots.slice(8), players: [{ side: 0, hearts: game.hearts, stats }, ...pals, ...bots.slice(0, 8)] });
     } else if (game.mode === 'duel') Object.assign(opts, { rule: 'duel', players: [{ side: 0, name: 'P1' }, { side: 1, name: 'P2' }] });
     else if (game.mode === 'buddies') Object.assign(opts, { rule: 'team', players: [{ side: 0, name: 'P1' }, buddy(0), { side: 1, name: 'P2' }, buddy(1)] });
     else Object.assign(opts, { rule: 'team', players: [{ side: 0, name: 'P1' }, { side: 0, name: 'P2' }, buddy(1), buddy(1)] });
     world = S.createWorld(opts);
-    game.map = map; P.reset(world, map);
+    game.map = map; game.round = (game.round || 0) + 1; P.reset(world, map);
     phase = 'ready'; timer = 2.4; tick = 0; paused = false; acc = 0; game.hud = '';
     mouse.left = mouse.right = false;
     show(null); hud(); resize();
@@ -69,30 +74,30 @@
   function roundOver() {
     const won = world.winner;
     phase = 'end'; timer = 1.8;
-    if (game.mode === 'waves') {
-      if (won === 0) { banner(game.boss ? `${game.boss.title} is beaten!` : `Wave ${game.wave} cleared!`); window.Sfx.play('win'); }
-      else { banner('Snowed under!'); window.Sfx.play('lose'); }
+    if (game.waves) {
+      if (won === 0) { banner(game.boss ? `${game.boss.title} is beaten!` : `Wave ${game.wave} cleared!`); sfx('win'); }
+      else { banner('Snowed under!'); sfx('lose'); }
       return;
     }
     if (won < 0) return banner('Both hit!', 'Nobody gets a point');
     game.score[won]++; hud();
     const team = game.mode === 'coop' && won === 0;
     banner(`${game.names[won]} ${team ? 'win' : won && game.mode === 'coop' ? 'win' : 'wins'} the round!`);
-    window.Sfx.play(game.mode === 'coop' && won ? 'lose' : 'win');
+    sfx(game.mode === 'coop' && won ? 'lose' : 'win');
   }
   function afterRound() {
     banner('');
-    if (game.mode === 'waves') {
+    if (game.waves) {
       if (world.winner === 0) return pickCard();
-      const cleared = game.wave - 1, record = cleared > best;
-      if (record) { best = cleared; try { localStorage.setItem('snowball-best', best); } catch { /* fine */ } }
-      return over('Snowed under!', `You cleared ${cleared} ${cleared === 1 ? 'wave' : 'waves'}. ${record ? "That's your new best!" : `Your best is ${best}.`}`);
+      const cleared = game.wave - 1, record = cleared > best[game.mode];
+      if (record) { best[game.mode] = cleared; try { localStorage.setItem(BEST[game.mode], cleared); } catch { /* fine */ } }
+      return over('Snowed under!', `You cleared ${cleared} ${cleared === 1 ? 'wave' : 'waves'}. ${record ? "That's your new best!" : `Your best is ${best[game.mode]}.`}`);
     }
     const champ = game.score.findIndex(s => s >= POINTS);
     if (champ < 0) return newRound();
     over(`${game.names[champ]} ${game.mode === 'coop' ? 'win' : 'wins'} the match!`, `Final score ${game.score[0]} to ${game.score[1]}.`);
   }
-  function over(title, text) { phase = 'over'; $('overTitle').textContent = title; $('overText').textContent = text; $('overOwn').innerHTML = owned(); show('over'); }
+  function over(title, text) { phase = 'over'; $('overTitle').textContent = title; $('overText').textContent = text; $('overOwn').innerHTML = owned(); $('againBtn').hidden = !!net && !net.host; if (net) game.over = [title, text]; show('over'); }
 
   const KIND = { dash: 'Moving', throw: 'Throwing', snow: 'Snow', health: 'Health', shovel: 'Shovel', gold: 'Gold card' };
   function pickCard() {
@@ -126,13 +131,118 @@
     game.wave++; game.offer = null;
     newRound();
   }
-  function setPaused(on) {
-    if (!game || !['ready', 'play', 'end'].includes(phase) || paused === on) return;
+  function setPaused(on, auto = false) {
+    if (!game || !LIVE.includes(phase) || paused === on) return;
+    if (on && auto && net) { held.clear(); mouse.left = mouse.right = false; return; } // a friend is waiting: online never pauses by itself
     paused = on; held.clear(); mouse.left = mouse.right = false;
     if (!on) return show(null);
+    $('pausedTitle').textContent = net ? 'Still playing!' : 'Paused'; $('restartBtn').hidden = !!net;
     $('pausedOwn').innerHTML = owned(); show('paused');
   }
-  function toMenu() { phase = 'menu'; game = null; paused = false; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = ''; $('best').textContent = best ? `Best: ${best} ${best === 1 ? 'wave' : 'waves'} cleared` : ''; demo(); show('menu'); }
+  function toMenu() {
+    if (net) { O.leave(); net = null; }
+    phase = 'menu'; game = null; paused = false; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = '';
+    window.Menu.note(Object.fromEntries(Object.entries(best).filter(e => e[1]).map(([k, n]) => [k, `Best: ${n} ${n === 1 ? 'wave' : 'waves'}`])));
+    demo(); show('menu');
+  }
+
+  // ---------- online ----------
+  const seats = () => net.slots.map(x => x || '');
+  function lobby(title, text, o = {}) {
+    show('lobby');
+    $('lobbyTitle').textContent = title; $('lobbyText').textContent = text;
+    $('codeBox').hidden = !o.code; $('codeBox').textContent = o.code || '';
+    $('joinForm').hidden = !o.ask; $('startBtn').hidden = !o.start; $('seats').hidden = !o.seats;
+    if (o.seats) $('seats').innerHTML = Array.from({ length: net.size * 2 }, (_, i) => `<span class="seat ${i % 2 ? 'blue' : 'red'} ${net.slots[i] ? 'on' : ''}">${P.face(i % 2)}<b>${net.slots[i] ? (i === net.me ? 'You' : 'Player ' + (i + 1)) : net.size === 1 ? 'Waiting...' : 'Bot'}</b></span>`).join('');
+    if (o.ask) $('codeInput').focus(); else if (o.start) $('startBtn').focus();
+  }
+  const NOPE = { offline: "Online needs the shared Claude page. Open the game's claude.ai link while signed in, and invite your friends to it.", other: "Couldn't connect. Check your internet and try again." };
+  const failed = e => { if (!net || e?.message === 'cancelled') return; net = null; O.leave(); lobby('No connection', NOPE[e?.message] || NOPE.other); };
+  function dropped(title, text) { O.leave(); net = null; game = null; paused = false; phase = 'menu'; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = ''; demo(); lobby(title, text); }
+
+  async function hostGame(size) {
+    const me = net = { host: true, size, slots: [], me: 0, code: O.newCode(), memory: {}, log: [], seq: 0, sent: 0 };
+    lobby(`Online ${size}v${size}`, 'Connecting...');
+    try { const room = await O.enter(me.code, hostPeers, () => net === me && failed()); if (net !== me) return; me.id = room.peers().find(p => p.sameTab)?.peer; hostPeers(room.peers()); } catch (e) { if (net === me) failed(e); }
+  }
+  function hostPeers(peers) {
+    if (!net?.host) return;
+    net.id ||= peers.find(p => p.sameTab)?.peer;
+    if (!net.id) return;
+    const here = new Set(peers.filter(p => p.presence.role === 'guest').map(p => p.peer)), before = seats().join();
+    net.slots[0] = net.id;
+    for (let i = 1; i < net.size * 2; i++) if (net.slots[i] && !here.has(net.slots[i])) {
+      net.slots[i] = null;
+      if (game && phase !== 'over') {
+        if (net.size === 1) return dropped('Your friend left', 'The match is over.');
+        const p = world.players[i]; Object.assign(p, V.makeBot(0.45, { side: p.side }), { stats: p.stats, name: 'Bot', brain: null }); // a bot takes over
+      }
+    }
+    if (!game || phase === 'over') for (const id of here) if (!net.slots.includes(id)) { let i = 1; while (i < net.size * 2 && net.slots[i]) i++; if (i < net.size * 2) net.slots[i] = id; }
+    net.inputs = Object.fromEntries(peers.map(p => [p.peer, p.presence.i]));
+    if (before !== seats().join() || !net.told) { net.told = true; O.tell({ role: 'host', size: net.size, slots: seats() }); if (!game) hostLobby(); }
+  }
+  function hostLobby() {
+    const n = net.slots.filter(Boolean).length;
+    lobby(`Online ${net.size}v${net.size}`, n < 2 ? 'Tell your friend this code. They pick Online, then Join a friend.' : net.size === 1 ? 'Your friend is here!' : 'Start now, or wait for more friends. Bots fill the empty spots.', { code: net.code, seats: true, start: n > 1 });
+  }
+  function hostSend(now) {
+    if (!net?.host || !game || now - net.sent < 50) return;
+    net.sent = now; net.log = net.log.filter(e => now - e.at < 600).slice(-14);
+    O.tell({ s: { ...N.pack(world), rd: game.round, m: MAPS.indexOf(game.map), sc: game.score, bn: [$('banner').hidden ? '' : $('bannerText').textContent, $('bannerSmall').textContent], ov: phase === 'over' ? game.over : null, e: net.log.map(e => e.data) } });
+  }
+  const logEvent = e => { if (net?.host && game) net.log.push({ at: performance.now(), data: [++net.seq, e.type, Math.round(e.x || 0), Math.round(e.y || 0), +!!e.giant, e.mat || '', e.side || 0] }); };
+  const sfx = name => { window.Sfx.play(name); logEvent({ type: 'sfx-' + name }); };
+
+  function askCode() { net = null; $('codeInput').value = ''; lobby('Join a friend', 'Type the 4 letters your friend sees.', { ask: true }); }
+  async function joinGame(text) {
+    const code = O.clean(text);
+    if (code.length < 4) { $('lobbyText').textContent = 'The code has 4 letters.'; return; }
+    const me = net = { host: false, code, size: 1, slots: [], me: -1, dives: 0, seen: 0, heard: performance.now() };
+    lobby('Join a friend', 'Connecting...');
+    try { await O.enter(code, guestPeers, () => net === me && failed()); if (net !== me) return; O.tell({ role: 'guest' }); lobby('Join a friend', 'Looking for the game...', { code }); setTimeout(() => { if (net === me && !me.hostId) dropped('No game found', `Nobody is hosting ${code} right now. Check the letters with your friend.`); }, 7000); } catch (e) { if (net === me) failed(e); }
+  }
+  function guestPeers(peers) {
+    if (!net || net.host) return;
+    const host = net.hostId ? peers.find(p => p.peer === net.hostId) : peers.find(p => p.presence.role === 'host');
+    if (!host) { if (net.hostId) dropped('The host left', 'The match is over.'); return; }
+    const say = host.presence;
+    net.hostId = host.peer; net.size = say.size === 2 ? 2 : 1;
+    if (say.slots !== net.lastSlots && Array.isArray(say.slots)) {
+      net.lastSlots = say.slots; net.slots = say.slots.slice(0, 4); net.me = net.slots.indexOf(peers.find(p => p.sameTab)?.peer);
+      if (!game) lobby(`Online ${net.size}v${net.size}`, net.me < 0 ? 'This game is full or has already started. Wait here for a free spot.' : 'You are in! The host starts the match.', { code: net.code, seats: true });
+    }
+    if (say.s && say.s !== net.last && net.me >= 0) { net.last = say.s; net.heard = performance.now(); try { guestHear(say.s); } catch { /* skip a broken message */ } }
+  }
+  function guestHear(m) {
+    if (!game || game.round !== m.rd) {
+      const map = MAPS[m.m] || MAPS[0];
+      game = { mode: 'net', waves: false, score: [0, 0], levels: {}, names: ['Red', 'Blue'], round: m.rd, map };
+      world = S.createWorld({ rule: net.size === 1 ? 'duel' : 'team', chaos: false, map, players: m.p.slice(0, 4).map((a, i) => ({ side: a[0] ? 1 : 0, name: i === net.me ? 'You' : 'P' + (i + 1) })) });
+      P.reset(world, map); phase = 'guest'; paused = false; show(null); resize();
+    }
+    N.unpack(world, m);
+    world.players.forEach((p, i) => { p.name = i === net.me ? 'You' : p.kind === 'bot' ? 'Bot' : 'P' + (i + 1); });
+    game.score = m.sc.map(n => Math.max(0, Math.min(POINTS, n | 0))).slice(0, 2); hud();
+    banner(String(m.bn[0]).slice(0, 40), String(m.bn[1]).slice(0, 60));
+    for (const [n, type, x, y, giant, mat, side] of m.e) {
+      if (n <= net.seen) continue;
+      net.seen = n;
+      if (type.startsWith('sfx-')) { window.Sfx.play(type.slice(4)); continue; }
+      P.event({ type, x, y, giant: !!giant, mat: ['snow', 'ice', 'wood'].includes(mat) ? mat : 'snow', side }); window.Sfx.play(type);
+    }
+    if (m.ov && phase !== 'over') { banner(''); paused = false; over(String(m.ov[0]).slice(0, 40), `${String(m.ov[1]).slice(0, 60)} The host can start another match.`); }
+  }
+  const myInput = () => (paused ? { ...S.IDLE, aim: mouse } : { ...readKeys(SOLO), aim: mouse, throw: mouse.left, scoop: mouse.right || held.has(SOLO.scoop) });
+  function guestStep(dt, now) {
+    const input = myInput();
+    if (input.dash && !net.dashWas) net.dives++;
+    net.dashWas = input.dash;
+    const say = N.packInput(input, net.dives), text = say.join();
+    if (text !== net.saidText || now - net.saidAt > 250) { net.saidText = text; net.saidAt = now; O.tell({ i: say }); }
+    N.glide(world, dt, net.me, input);
+    if (now - net.heard > 2500) banner('Waiting...', 'The host has to keep the game open on screen');
+  }
 
   const showMaps = () => document.querySelectorAll('.map').forEach((b, i) => b.setAttribute('aria-pressed', i === mapPick));
 
@@ -152,27 +262,30 @@
     const out = {}; let n = 0;
     for (const p of world.players) {
       if (p.kind === 'bot') { out[p.id] = B.think(world, p, STEP); continue; }
-      if (game.mode === 'waves') out[p.id] = { ...readKeys(SOLO), aim: mouse, throw: mouse.left, scoop: mouse.right || held.has(SOLO.scoop) };
+      if (net) { const i = world.players.indexOf(p); out[p.id] = i === net.me ? myInput() : N.unpackInput(net.inputs?.[net.slots[i]], net.memory[net.slots[i]] ||= {}); continue; }
+      if (game.waves) out[p.id] = { ...readKeys(SOLO), aim: mouse, throw: mouse.left, scoop: mouse.right || held.has(SOLO.scoop) };
       else out[p.id] = readKeys(KEYS[n++]);
     }
     return out;
   }
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.tagName === 'INPUT') { if (e.code === 'Escape') toMenu(); return; }
+    if (e.code === 'Escape' && phase === 'menu') { if ($('menu').hidden) toMenu(); else window.Menu.back(); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (game && !e.repeat) setPaused(!paused); return; }
     if (phase === 'cards' && /^(Digit|Numpad)[1-3]$/.test(e.code)) return choose(+e.code.slice(-1) - 1);
-    if (!game || paused || !['ready', 'play', 'end'].includes(phase)) return; // let menus use the keyboard normally
+    if (!game || paused || !LIVE.includes(phase)) return; // let menus use the keyboard normally
     if (USED.has(e.code)) { held.add(e.code); e.preventDefault(); }
   });
   addEventListener('keyup', e => held.delete(e.code));
-  addEventListener('blur', () => { held.clear(); mouse.left = mouse.right = false; setPaused(true); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+  addEventListener('blur', () => { held.clear(); mouse.left = mouse.right = false; setPaused(true, true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true, true); });
   addEventListener('mousemove', e => {
     const r = canvas.getBoundingClientRect();
     mouse.x = ((e.clientX - r.left) / r.width) * S.W; mouse.y = ((e.clientY - r.top) / r.height) * S.H;
   });
   $('stage').addEventListener('mousedown', e => {
-    if (e.target.closest('button') || phase !== 'play' || paused) return;
+    if (e.target.closest('button') || !['play', 'guest'].includes(phase) || paused) return;
     if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true;
   });
   addEventListener('mouseup', e => { if (e.button === 0) mouse.left = false; if (e.button === 2) mouse.right = false; });
@@ -180,12 +293,13 @@
 
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.mode) start(b.dataset.mode);
-    else if (b.dataset.map) { mapPick = +b.dataset.map; try { localStorage.setItem('snowball-map', mapPick); } catch { /* fine */ } showMaps(); demo(); }
+    if (b.dataset.map) { mapPick = +b.dataset.map; try { localStorage.setItem('snowball-map', mapPick); } catch { /* fine */ } showMaps(); demo(); }
     else if (b.dataset.card) choose(+b.dataset.card);
     else if (b.dataset.do === 'resume') setPaused(false);
     else if (b.dataset.do === 'again') start(game.mode);
     else if (b.dataset.do === 'menu') toMenu();
+    else if (b.dataset.do === 'help') show('help');
+    else if (b.id === 'startBtn' && net?.host && net.slots.filter(Boolean).length > 1) start('net');
     else if (b.id === 'pauseBtn') { setPaused(!paused); }
     else if (b.id === 'soundBtn') { muted = !muted; window.Sfx.start(); window.Sfx.setMuted(muted); b.innerHTML = A.sound(!muted); b.setAttribute('aria-label', muted ? 'Sound is off' : 'Sound is on'); b.setAttribute('aria-pressed', !muted); if (!paused && game) b.blur(); }
   });
@@ -206,15 +320,15 @@
     } else if (phase === 'ready') {
       timer -= dt;
       const n = Math.ceil(timer / 0.8);
-      if (n !== tick && n > 0) { tick = n; banner(String(n), game.mode !== 'waves' ? game.map.name : game.boss ? `Boss: ${game.boss.title}` : `Wave ${game.wave}`); window.Sfx.play('tick'); }
-      if (timer <= 0) { phase = 'play'; tick = 0; banner('Throw!'); timer = 0.6; window.Sfx.play('go'); }
+      if (n !== tick && n > 0) { tick = n; banner(String(n), !game.waves ? game.map.name : game.boss ? `Boss: ${game.boss.title}` : `Wave ${game.wave}`); sfx('tick'); }
+      if (timer <= 0) { phase = 'play'; tick = 0; banner('Throw!'); timer = 0.6; sfx('go'); }
     } else if (phase === 'play') {
       if (timer > 0 && (timer -= dt) <= 0) banner('');
       S.step(world, inputs(), dt); hud();
       if (world.winner !== null) roundOver();
     } else if (phase === 'end' && (timer -= dt) <= 0) afterRound();
     for (const e of world.events) {
-      window.View.event(e);
+      window.View.event(e); logEvent(e);
       if (phase !== 'menu') window.Sfx.play(e.type === 'roar' && e.boss === 'yeti' ? 'huss' : e.type);
       if (e.type === 'blizzard' && phase === 'play') { banner('Blizzard!', 'The wind is bending your throws'); timer = 1.6; }
     }
@@ -223,13 +337,18 @@
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (!paused) { acc += dt; while (acc >= STEP) { acc -= STEP; update(STEP); } }
-    window.View.draw(world, paused ? 0 : dt, game?.mode === 'waves' && phase === 'play' && !paused ? mouse : null);
+    if (phase === 'guest') guestStep(dt, now);
+    else if (!paused || net) { acc += dt; while (acc >= STEP) { acc -= STEP; update(STEP); } }
+    hostSend(now);
+    window.View.draw(world, paused && !net ? 0 : dt, (game?.waves || net) && ['play', 'guest'].includes(phase) && !paused ? mouse : null);
     requestAnimationFrame(frame);
   }
-  for (const el of document.querySelectorAll('[data-figs]')) el.innerHTML = [...el.dataset.figs].map(f => (f === '-' ? A.ball() : P.figure(+f, f === '1' ? 'flip' : ''))).join('');
   $('soundBtn').innerHTML = A.sound(true); $('pauseBtn').innerHTML = A.pause();
   P.init(canvas);
   $('maps').innerHTML = MAPS.map((m, i) => `<button class="map" data-map="${i}"><img src="${P.preview(m)}" alt=""><b>${m.name}</b></button>`).join('');
+  $('hubArt').innerHTML = A.ball();
+  $('joinForm').addEventListener('submit', e => { e.preventDefault(); window.Sfx.start(); joinGame($('codeInput').value); });
+  window.Menu.init(n => (n.mode ? start(n.mode) : n.host ? hostGame(n.host) : askCode()));
+  O.open(); // get the connection ready early
   showMaps(); toMenu(); resize(); requestAnimationFrame(frame);
 })();

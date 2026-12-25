@@ -4,9 +4,11 @@ A chaotic 2D snowball fight. Open `index.html` in a browser on a computer with a
 
 - **Solo waves:** you against more and better bots, 3 hearts, an upgrade card after each wave, and a boss every 5th wave that pays out a gold card
 - **1v1:** two players on one keyboard, one hit wins the round, first to 5
+- **2 vs bots:** the same waves with a bot buddy
 - **2v2:** rivals with bot teammates, or two players together against bots
+- **Online 1v1 and 2v2:** everyone on their own computer, aiming with the mouse. The host gets a 4-letter code, friends type it under Join a friend. Works only on the game's shared claude.ai page, for signed-in people who can open it (it uses that page's `room` feature)
 
-| | Solo | Player 1 | Player 2 |
+| | Solo and online | Player 1 | Player 2 |
 |---|---|---|---|
 | Move | WASD | WASD | Arrows |
 | Throw (hold = farther) | Left click | F | J |
@@ -16,7 +18,7 @@ A chaotic 2D snowball fight. Open `index.html` in a browser on a computer with a
 
 Dashing is a belly dive: nothing can hit you in the air, but you need a moment to get up.
 
-Esc or P pauses.
+Esc or P pauses. Online keeps going while your pause menu is open.
 
 Three maps, each with hideouts. Walls and hideouts lose a bite where a snowball hits; wood and ice last longer than snow.
 
@@ -27,6 +29,8 @@ Three maps, each with hideouts. Walls and hideouts lose a bite where a snowball 
 - `js/waves.js`: wave difficulty, bosses and the upgrade cards
 - `js/bots.js`: how the computer players think
 - `js/render.js`, `js/audio.js`, `js/main.js`: drawing, sounds, menus and controls
+- `js/menu.js`: the menu tree
+- `js/net.js`, `js/online.js`: online play. The host's browser runs the match and shares it about 20 times a second
 - `js/art.js`: the card and menu pictures, drawn with letters
 
 Tests: `node --test`
