@@ -317,3 +317,40 @@ test('online: controls survive the trip, a quick dive counts once, junk is harml
   assert.ok(bad.mx === 1 && bad.my === 0 && bad.aim === null);
   assert.equal(N.unpackInput([0, 0, {}, 'y'], {}).aim.x, 0);
 });
+
+const mini = (rule, players) => S.createWorld({ rule, seed: 5, chaos: false, map: M.MAPS[0], players });
+test('target shoot: same targets for both sides, straight throws score, most points wins', () => {
+  const w = mini('aim', [{ side: 0 }, { side: 1 }]), [a, b] = w.players;
+  S.step(w, {}, DT);
+  const mine = w.targets.filter(o => o.side === 0), theirs = w.targets.filter(o => o.side === 1);
+  assert.equal(mine.length, 3);
+  mine.forEach((o, i) => { assert.ok(Math.abs(o.x + theirs[i].x - S.W) < 1e-6); assert.equal(o.base, theirs[i].base); assert.ok(o.x > S.MID); });
+  const o = mine[0]; o.sway = 0; a.y = o.base; b.y = o.base;
+  run(w, { [a.id]: I({ throw: true }) }, 0.8); run(w, {}, 1.4);
+  assert.equal(w.points[0], o.gold ? 3 : 1); assert.ok(S.standing(b), 'nobody gets knocked down here');
+  run(w, {}, 50); assert.equal(w.winner, 0);
+  const solo = mini('aim', [{ side: 0 }]); run(solo, {}, 46); assert.equal(solo.winner, 0);
+});
+test('snowman smash: hits wear it down, breaking it wins', () => {
+  const w = mini('snowman', [{ side: 0 }, { side: 1 }]), man = w.snowmen[1];
+  const shoot = giant => { w.balls.push({ id: w.nextId++, side: 0, x: man.x - 80, y: man.y, vx: 600, vy: 0, ax: 0, ay: 0, r: 8, t: 0, life: 2, giant }); run(w, {}, 0.3); };
+  shoot(false); assert.equal(man.hp, S.SNOWMAN_HP - 1);
+  shoot(true); assert.equal(man.hp, S.SNOWMAN_HP - 4);
+  man.hp = 1; shoot(false); assert.equal(w.winner, 0);
+});
+test('snow rush: a hit is a point, you get up again, a tie goes on until the next hit', () => {
+  const w = mini('rush', [{ side: 0 }, { side: 1 }]), [a, b] = w.players, ball = { vx: 1, vy: 0 };
+  S.hitPlayer(w, b, ball); assert.deepEqual(w.points, [1, 0]); assert.ok(!S.standing(b));
+  run(w, {}, 2.2); assert.ok(S.standing(b) && w.winner === null);
+  S.hitPlayer(w, a, ball); run(w, {}, 60); assert.equal(w.winner, null);
+  b.inv = 0; S.hitPlayer(w, b, ball); S.step(w, {}, DT); assert.equal(w.winner, 0);
+});
+test('mini games with bots end on time and fit in an online message', () => {
+  for (const rule of ['snowman', 'rush']) for (let seed = 1; seed <= 6; seed++) {
+    const w = S.createWorld({ rule, seed, map: M.MAPS[seed % 3], players: [0, 1].map(side => V.makeBot(0.5, { side })) }), copy = mini(rule, [{ side: 0 }, { side: 1 }]);
+    let t = 0, big = 0;
+    while (w.winner === null && t < 130) { const inp = {}; for (const p of w.players) inp[p.id] = B.think(w, p, DT); S.step(w, inp, DT); t += DT; big = Math.max(big, JSON.stringify(N.pack(w)).length); }
+    N.unpack(copy, JSON.parse(JSON.stringify(N.pack(w))));
+    assert.ok(w.winner !== null && big < 3300); assert.deepEqual(copy.points, w.points); assert.ok(w.points[0] + w.points[1] > 0);
+  }
+});

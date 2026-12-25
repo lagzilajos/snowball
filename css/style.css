@@ -51,7 +51,6 @@ h1 { font-size: clamp(56px, 12vw, 128px); margin-bottom: 8px; } h2 { font-size: 
 /* the menu tree */
 #tree { position: relative; width: 100%; max-width: 1120px; min-height: 350px; display: flex; align-items: center; justify-content: center; gap: 74px; }
 #lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; } #lines path { fill: none; stroke: #fff; stroke-width: 6; shape-rendering: crispEdges; } #lines .under { stroke: var(--ink); stroke-width: 14; }
-#hub { position: relative; flex: none; width: 170px; height: 170px; padding: 0; background: none; box-shadow: none; } #hubArt svg { width: 170px; height: 170px; } #hub b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 48px; color: var(--red); }
 #treeCols { position: relative; display: flex; align-items: center; gap: 74px; } .col { position: relative; display: grid; gap: 24px; } .col.new { animation: grow .2s steps(4); }
 @keyframes grow { from { transform: translateX(-40px); opacity: 0; } }
 .node { position: relative; width: 236px; min-height: 76px; padding: 10px 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #fff; background: var(--night); box-shadow: var(--frame), inset 0 0 0 4px #7f8be0; }
@@ -109,10 +108,10 @@ tr > th:first-child { text-align: left; } tbody th { font-size: 23px; } th small
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 .k-gold.card { box-shadow: 0 -4px 0 var(--sun), 0 4px 0 var(--sun), -4px 0 0 var(--sun), 4px 0 0 var(--sun), inset 0 -6px 0 var(--d), 0 0 0 10px rgb(255 210 63 / .28); }
 @media (max-width: 560px) { .bossbar { display: none; } }
-@media (max-width: 1130px) { #tree, #treeCols { gap: 44px; } #hub, #hubArt svg { width: 120px; height: 120px; } #hub b { font-size: 36px; } .node { width: 184px; } .node b { font-size: 27px; } .node small { font-size: 18px; } }
+@media (max-width: 1130px) { #tree, #treeCols { gap: 44px; } .node { width: 184px; } .node b { font-size: 27px; } .node small { font-size: 18px; } }
 @media (max-width: 860px) and (min-height: 481px) {
   #tree { flex: none; flex-direction: column; gap: 44px; min-height: 0; } .node:not(.leaf) { padding-bottom: 24px; } #menu .bar { flex: none; } #treeCols { width: 100%; flex-direction: column; gap: 44px; } .col { width: 100%; display: flex; justify-content: center; gap: 16px; } .node { flex: 0 1 236px; } .knob { right: calc(50% - 15px); top: auto; bottom: -17px; }
-  #hub, #hubArt svg { width: 110px; height: 110px; } #hub b { font-size: 34px; } #menu { justify-content: flex-start; } @keyframes grow { from { transform: translateY(-30px); opacity: 0; } }
+ #menu { justify-content: flex-start; } @keyframes grow { from { transform: translateY(-30px); opacity: 0; } }
 }
 @media (max-width: 640px) and (min-height: 481px) { .bar { flex-wrap: wrap; gap: 12px; padding: 12px; } .bar > b { display: none; } #maps { flex-basis: 100%; gap: 10px; } .bar button.quiet { flex: 1; } .map { flex-direction: column; gap: 4px; padding-bottom: 6px; font-size: 19px; text-align: center; } .map img { width: 100%; } .col { gap: 10px; } .node { padding: 8px 6px; } .node:not(.leaf) { padding-bottom: 22px; } .node b { font-size: 24px; } .node small { font-size: 17px; } .figs svg { width: 22px; } .figs { height: 34px; } .figs svg[viewBox="0 0 7 7"] { width: 10px; margin: 0 2px 14px; } #codeBox, #codeInput { font-size: 56px; } }
 
@@ -138,7 +137,7 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
   .touch.mouseaim header { position: absolute; z-index: 2; left: env(safe-area-inset-left); right: env(safe-area-inset-right); min-height: 0; } .touch.mouseaim nav button, .touch.mouseaim .tag { opacity: .92; }
   header { min-height: 52px; padding: 7px 12px; } .tag { padding: 3px 12px 5px; font-size: 24px; } nav button { min-height: 44px; }
   .screen { padding: 10px 14px; gap: 10px; } h1 { font-size: 46px; margin: 0; } h2, .box h2 { font-size: 36px; margin-bottom: 6px; } h1, h2 { text-shadow: var(--outline), 0 5px 0 var(--red), 0 8px 0 var(--ink); }
-  #tree { flex: none; min-height: 190px; } #tree, #treeCols { gap: 38px; } #hub, #hubArt svg { width: 88px; height: 88px; } #hub b { font-size: 28px; }
+  #tree { flex: none; min-height: 190px; } #tree, #treeCols { gap: 38px; }
   .col { gap: 14px; } .node { width: 164px; min-height: 50px; padding: 5px 10px 8px; } .node .figs { display: none; } .node b { font-size: 24px; } .node small { font-size: 16px; } .knob { right: -17px; width: 26px; height: 26px; top: calc(50% - 13px); font-size: 24px; line-height: 21px; }
   #menu .bar { flex: none; padding: 7px 12px; gap: 12px; } .bar > b { display: none; } .map { flex-direction: row; padding: 0 8px 0 0; font-size: 18px; } .map img { width: 62px; } .bar button.quiet { min-height: 44px; padding: 4px 14px 8px; font-size: 22px; }
   .box { width: min(520px, 100%); padding: 16px 20px; gap: 12px; } .box p { font-size: 20px; } #codeBox, #codeInput { font-size: 46px; padding: 2px 0 6px; } #over .box, #paused .box { grid-template-columns: 1fr 1fr; } #over h2, #over p, #over .owned, #paused h2, #paused .owned, #paused [data-do=resume] { grid-column: 1 / -1; } #joinForm { grid-template-columns: 1fr auto; }
@@ -159,11 +158,16 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
   #buttons { right: max(10px, calc(env(safe-area-inset-right) - 22px)); bottom: 14px; grid-template-columns: 62px 68px; gap: 12px; } #buttons button { width: 62px; height: 62px; font-size: 18px; } #buttons [data-pad=throw] { width: 68px; height: 78px; font-size: 21px; } #buttons i svg { max-width: 46px; height: 28px; } #buttons i { height: 30px; }
 }
 @media (orientation: landscape) and (max-width: 760px) {
-  #tree, #treeCols { gap: 30px; } #hub, #hubArt svg { width: 70px; height: 70px; } #hub b { font-size: 23px; } .node { width: 146px; padding-inline: 8px; } .node b { font-size: 22px; } .node small { font-size: 15px; }
+  #tree, #treeCols { gap: 30px; } .node { width: 146px; padding-inline: 8px; } .node b { font-size: 22px; } .node small { font-size: 15px; }
 }
 @media (min-width: 600px) { .touch.mouseaim #turn { display: none; } }
 .screen > * { flex: none; } .screen.toolong { overflow-y: auto; touch-action: pan-y; } .touch .screen:not(.toolong) { touch-action: none; }
-@media (max-width: 640px) and (min-height: 481px) and (max-height: 800px) { #menu { padding-top: 14px; gap: 12px; } #menu h1 { font-size: 44px; align-self: flex-start; margin: 8px 0 10px; } #hub, #hubArt svg { width: 84px; height: 84px; } #hub b { font-size: 27px; } #tree, #treeCols { gap: 34px; } }
+@media (max-width: 640px) and (min-height: 481px) and (max-height: 800px) { #menu { padding-top: 14px; gap: 12px; } #menu h1 { font-size: 44px; align-self: flex-start; margin: 8px 0 10px; } #tree, #treeCols { gap: 34px; } }
 @media (max-height: 370px) {
   .screen { padding-block: 8px; gap: 9px; } h1 { font-size: 36px; } #tree { min-height: 150px; } .col { gap: 11px; } .node { min-height: 44px; padding-block: 3px 7px; } .node b { font-size: 22px; } .map img { width: 50px; }
 }
+.points { min-width: 44px; padding: 0 8px 4px; font-size: 34px; line-height: 1.1; text-align: center; background: #0a2c27; box-shadow: 0 0 0 3px var(--ink); } .hurry { animation: blink 1s steps(2) infinite; }
+/* the first two buttons: big, until you pick one */
+.start .col { display: flex; justify-content: center; gap: 44px; } .start .node { width: 300px; min-height: 210px; gap: 16px; } .start .node b { font-size: 52px; } .start .figs { height: 84px; } .start .figs svg { width: 56px; } .start .figs svg[viewBox="0 0 7 7"] { width: 26px; margin: 0 8px 32px; } .start .knob { display: none; }
+@media (max-width: 640px) and (min-height: 481px) { .start .col { flex-direction: column; align-items: center; gap: 26px; } .start .node { flex: none; width: min(300px, 90%); min-height: 170px; } .col:has(> :nth-child(4)) { flex-wrap: wrap; } .col:has(> :nth-child(4)) .node { flex-basis: 44%; } .deep .figs { display: none; } }
+@media (max-height: 480px) { .start .node { width: 230px; min-height: 116px; gap: 8px; } .start .node .figs { display: flex; height: 50px; } .start .figs svg { width: 34px; } .start .figs svg[viewBox="0 0 7 7"] { width: 16px; margin: 0 5px 18px; } .start .node b { font-size: 34px; } }

@@ -187,6 +187,9 @@
       case 'dash': puff(e.x, e.y + 14, 10, 90, SHADE); break;
       case 'jump': say(e.x, e.y - 96, 'Jumped!', '#176130'); break;
       case 'flop': puff(e.x, e.y + 14, 16, 130, SHADE); mark(e.x, e.y + 16, 24); break;
+      case 'point': puff(e.x, e.y, e.giant ? 26 : 14, 180, e.giant ? '#ffd23f' : TEAM[e.side ? 1 : 0].c); say(e.x, e.y - 50, e.giant ? '+3' : '+1', TEAM[e.side ? 1 : 0].d); break;
+      case 'dent': puff(e.x, e.y - 20, 16, 150, '#fff'); puff(e.x, e.y - 20, 8, 120, SHADE); break;
+      case 'crumble': puff(e.x, e.y - 20, 60, 260, SHADE); shake = Math.max(shake, 15); say(e.x, e.y - 100, 'CRASH!', '#a81f22'); break;
       case 'empty': say(e.x, e.y - 72, 'No snow!'); break;
       case 'heal': say(e.x, e.y - 72, '+1 heart', '#a81f22'); break;
       case 'revive': puff(e.x, e.y, 14, 120, '#ffc21a'); say(e.x, e.y - 72, 'Back up!'); break;
@@ -358,6 +361,28 @@
     label(o.x, o.y + 14, String(o.n), 20, '#1c3c9e');
   }
 
+  function targetAt(o) {
+    if (o.hit) return;
+    const x = r0(o.x / PX), y = r0(o.y / PX), pop = Math.min(1, o.t * 6), going = o.life - o.t < 1.2 && Math.floor(t * 8) % 2, q = Math.max(1, r0(o.r / PX * pop));
+    blob(g, x, y + q + 5, q, 2, SHADE); rect(g, x - 1, y + q, 3, 5, INK);
+    const team = TEAM[o.side], cols = o.gold ? ['#ffd23f', '#fff7cf', '#ffb01f'] : [team.c, '#fff', team.c];
+    blob(g, x, y, q + 1, q + 1, INK); if (going) return blob(g, x, y, q, q, '#fff');
+    blob(g, x, y, q, q, cols[0]); blob(g, x, y, r0(q * 0.68), r0(q * 0.68), cols[1]); blob(g, x, y, r0(q * 0.34), r0(q * 0.34), cols[2]);
+  }
+  function snowman(o) {
+    const x = r0(o.x / PX), y = r0(o.y / PX) + 9, f = o.hp / o.full, team = TEAM[o.side], d = o.side ? -1 : 1;
+    blob(g, x + 1, y + 1, 12, 3, SHADE);
+    if (f <= 0) { blob(g, x, y - 2, 12, 4, INK); blob(g, x, y - 2, 11, 3, '#fff'); rect(g, x - 5, y - 7, 9, 3, team.c); return; }
+    const ballAt = (yy, r) => { blob(g, x, yy, r + 1, r + 1, INK); blob(g, x, yy, r, r, '#fff'); blob(g, x - d * 2, yy + 2, Math.max(1, r - 3), Math.max(1, r - 4), SOFT); };
+    const low = 8 + r0(f * 2), mid = 5 + r0(f * 2), h = r0(f * 3);
+    ballAt(y - low + 1, low); ballAt(y - low - mid - 3 - h, mid);
+    const hy = y - low - mid * 2 - 7 - h; ballAt(hy, 5);
+    rect(g, x - 5, hy + 4, 11, 3, team.c); rect(g, x - d * 4, hy + 6, 3, 5, team.d);
+    rect(g, x - 6, hy - 5, 13, 2, INK); rect(g, x - 4, hy - 11, 9, 7, INK); rect(g, x - 3, hy - 10, 7, 5, team.d); rect(g, x - 3, hy - 6, 7, 1, team.s);
+    rect(g, x + d * 2, hy - 1, 1, 2, INK); rect(g, x - d, hy - 1, 1, 2, INK); for (let i = 0; i < 4; i++) rect(g, x + d * (2 + i), hy + 1, 1, i < 2 ? 2 : 1, '#ff8a1f');
+    rect(g, x - 11, hy - 17, 23, 4, INK); rect(g, x - 10, hy - 16, Math.ceil(21 * f), 2, f > 0.35 ? '#5fd068' : '#ff4a2e');
+  }
+
   function draw(w, dt, aim) {
     t += dt; texts = [];
     g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
@@ -371,7 +396,7 @@
       blob(g, x, y, q * f, q * f * 0.7, '#8f9ad8');
     }
     for (const o of w.pickups) { const x = r0(o.x / PX), y = r0(o.y / PX), b = r0(Math.sin(t * 4)); blob(g, x + 1, y + 7, 7, 2, SHADE); ball(x, y + b, 6); star(x + 6, y - 6 + b); }
-    const things = [...w.walls.flatMap(wallRows), ...w.piles.map(o => [o.y, () => pileAt(o)]), ...w.players.map(p => [p.down || p.out ? p.y - 20 : p.y, () => person(p, dt)])];
+    const things = [...w.targets.map(o => [o.y, () => targetAt(o)]), ...w.snowmen.map(o => [o.y + 30, () => snowman(o)]), ...w.walls.flatMap(wallRows), ...w.piles.map(o => [o.y, () => pileAt(o)]), ...w.players.map(p => [p.down || p.out ? p.y - 20 : p.y, () => person(p, dt)])];
     things.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
 
     for (const b of w.balls) {

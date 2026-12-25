@@ -1,17 +1,20 @@
 // The main menu: a tree that opens to the next choice, with drawn branches.
 (function (root) {
   const TREE = [
-    { id: 'single', name: 'Single player', figs: '0', kids: [
+    { id: 'single', name: 'Single', figs: '0', kids: [
       { mode: 'waves', name: '1 vs bots', text: 'Waves, bosses, cards', figs: '0-111' },
-      { mode: 'pair', name: '2 vs bots', text: 'A bot buddy helps you', figs: '02-111' }] },
-    { id: 'multi', name: 'Multiplayer', figs: '0-1', kids: [
+      { mode: 'pair', name: '2 vs bots', text: 'A bot buddy helps you', figs: '02-111' },
+      { name: 'Mini games', text: '3 quick games', kids: [{ mode: 'aim-solo', name: 'Target shoot', text: 'Beat your best score' }, { mode: 'snowman-solo', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { mode: 'rush-solo', name: 'Snow rush', text: 'Most hits in 60 seconds' }] }] },
+    { id: 'multi', name: 'Multi', figs: '0-1', kids: [
       { id: 'local', name: 'Local', text: '2 players, one keyboard', kids: [
         { mode: 'duel', name: '1v1', text: 'One hit wins the round', figs: '0-1' },
         { mode: 'buddies', name: '2v2 rivals', text: 'You each get a bot', figs: '00-11' },
-        { mode: 'coop', name: '2v2 together', text: 'Team up against 2 bots', figs: '00-11' }] },
+        { mode: 'coop', name: '2v2 together', text: 'Team up against 2 bots', figs: '00-11' },
+        { name: 'Mini games', text: '3 quick games', kids: [{ mode: 'aim-duel', name: 'Target shoot', text: 'Who aims better?' }, { mode: 'snowman-duel', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { mode: 'rush-duel', name: 'Snow rush', text: 'Most hits in 60 seconds' }] }] },
       { id: 'online', name: 'Online', text: 'Play with a code', kids: [
         { host: 1, name: '1v1', text: 'You against a friend', figs: '0-1' },
         { host: 2, name: '2v2', text: 'Up to 4 players', figs: '00-11' },
+        { name: 'Mini games', text: '3 quick games', kids: [{ host: 1, mini: 'aim', name: 'Target shoot', text: 'Who aims better?' }, { host: 1, mini: 'snowman', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { host: 1, mini: 'rush', name: 'Snow rush', text: 'Most hits in 60 seconds' }] },
         { join: true, name: 'Join a friend', text: 'Type their code' }] }] },
   ];
   const $ = id => document.getElementById(id), flat = [];
@@ -27,6 +30,7 @@
   }
   function render(focus) {
     const cols = [TREE, ...path.map(n => n.kids)];
+    $('tree').className = path.length ? (path.length > 1 ? 'deep' : '') : 'start';
     $('treeCols').innerHTML = cols.map((list, i) => `<div class="col${i === cols.length - 1 && i ? ' new' : ''}">${list.map(node).join('')}</div>`).join('');
     if (focus !== undefined && !root.Touch.active()) document.querySelector(`[data-node="${focus}"]`)?.focus({ preventScroll: true });
     lines();
@@ -37,7 +41,8 @@
     const at = (el, end) => { let x = 0, y = 0, e = el; while (e && e !== tree) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return down ? [x + el.offsetWidth / 2, y + (end ? el.offsetHeight : 0)] : [x + (end ? el.offsetWidth : 0), y + el.offsetHeight / 2]; };
     let d = '';
     cols.forEach((col, i) => {
-      const from = i ? document.querySelector(`[data-node="${path[i - 1].key}"]`) : $('hub'), [x1, y1] = at(from, true);
+      if (!i) return;
+      const [x1, y1] = at(document.querySelector(`[data-node="${path[i - 1].key}"]`), true);
       for (const kid of col.children) {
         const [x2, y2] = at(kid, false), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
         d += down ? `M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}` : `M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
@@ -54,7 +59,6 @@
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-node]'); if (b) click(+b.dataset.node);
-    if (e.target.closest('#hub')) { path = []; render(); }
   });
   new ResizeObserver(lines).observe($('tree'));
   document.fonts?.ready.then(lines);

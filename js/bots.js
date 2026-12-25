@@ -24,7 +24,7 @@
     const b = p.brain || (p.brain = { wait: 0.6 + r() * k.pause, gx: p.x, gy: p.y, goT: 0, seen: 0, evadeT: 0, ex: 0, ey: 0, power: 0, err: 0, refill: false, wallT: 0, lx: p.x, ly: p.y, stuckT: 0, aroundT: 0, sign: 1, wanted: false });
     const out = { mx: 0, my: 0, aim: null, throw: false, scoop: false, shovel: false, dash: false };
     if (!S.standing(p)) return out;
-    const foe = S.nearestFoe(w, p);
+    const man = w.snowmen.find(o => o.side !== p.side), foe = b.atMan && man ? { ...man, y: man.y - 8, vx: 0, vy: 0 } : S.nearestFoe(w, p) || (man && { ...man, vx: 0, vy: 0 });
 
     // Spot snowballs about to hit, and decide once per ball whether to dodge.
     for (const s of w.balls) {
@@ -102,7 +102,7 @@
     const a = Math.atan2(ty - p.y, tx - p.x) + b.err;
     out.aim = { x: p.x + Math.cos(a) * 500, y: p.y + Math.sin(a) * 500 };
     out.throw = p.charge < b.power;
-    if (!out.throw) { b.power = 0; b.wait = k.pause * (0.5 + r()); }
+    if (!out.throw) { b.power = 0; b.atMan = r() < 0.5; b.wait = k.pause * (0.5 + r()); }
     return out;
   }
 

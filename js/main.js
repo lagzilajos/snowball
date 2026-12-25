@@ -12,7 +12,8 @@
   const canvas = $('field'), held = new Set(), mouse = { x: 900, y: 380, left: false, right: false };
   let game = null, world = null, phase = 'menu', timer = 0, tick = 0, paused = false, muted = false, acc = 0;
   let mapPick = 0; try { mapPick = Math.min(MAPS.length - 1, +localStorage.getItem('snowball-map') || 0); } catch { /* fine */ }
-  const BEST = { waves: 'snowball-best', pair: 'snowball-best-pair' }, best = { waves: 0, pair: 0 };
+  const BEST = { waves: 'snowball-best', pair: 'snowball-best-pair', 'aim-solo': 'snowball-best-aim' }, best = { waves: 0, pair: 0, 'aim-solo': 0 };
+  const GAMES = { aim: ['Target shoot', 'Hit your colour. Gold is worth 3!'], snowman: ['Snowman smash', 'Break theirs, guard yours'], rush: ['Snow rush', 'Most hits in 60 seconds'] };
   for (const k in BEST) try { best[k] = +localStorage.getItem(BEST[k]) || 0; } catch { /* storage can be blocked */ }
   let net = null; // online: { host, code, size, slots, ... }
 
@@ -22,7 +23,7 @@
   function show(id) {
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
     document.body.classList.toggle('atmenu', id === 'menu');
-    document.body.classList.toggle('mouseaim', !id && !!game && (game.waves || !!net));
+    document.body.classList.toggle('mouseaim', !id && !!game && (game.solo || !!net));
     $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over' || id === 'lobby';
     if (id && !T.active()) $(id).querySelector('button')?.focus({ preventScroll: true });
   }
@@ -40,6 +41,11 @@
       const foes = total > 10 ? `${P.face(1)}<b>${left} left</b>` : Array.from({ length: total }, (_, i) => P.face(1, i < left ? '' : 'gone')).join('');
       setHud(`<span class="hearts" role="img" aria-label="${p.hearts} of ${p.stats.maxHearts} hearts">${hearts}</span>`,
         `<strong class="tag">Wave ${game.wave}</strong>${boss ? `<span class="bossbar" role="img" aria-label="${boss.title}: ${Math.max(0, boss.hearts)} of ${boss.full}"><b>${boss.title}</b><i><i style="width:${Math.max(0, boss.hearts) / boss.full * 100}%"></i></i></span>` : ''}<span class="foes" role="img" aria-label="${left} opponents left">${foes}</span>`);
+    } else if (game.mini) {
+      const [a, b] = world.points, secs = Math.ceil(world.clock), alone = !world.players.some(p => p.side === 1);
+      const team = side => [P.face(side), `<b>${game.names[side]}</b>`, `<strong class="points" role="img" aria-label="${world.points[side]} points">${side ? b : a}</strong>`];
+      const clock = `<strong class="tag${secs <= 10 ? ' hurry' : ''}" aria-label="${secs} seconds left">${secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : 'Last hit!'}</strong>`;
+      setHud('', `<span class="team">${team(0).join('')}</span>${clock}${alone ? '' : `<span class="team blue">${team(1).reverse().join('')}</span>`}`);
     } else {
       const pips = side => { const n = game.score[side], a = Array.from({ length: POINTS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`); return (side ? a : a.reverse()).join(''); };
       const team = side => [P.face(side), `<b>${game.names[side]}</b>`, `<span class="pips" role="img" aria-label="${game.score[side]} of ${POINTS} points">${pips(side)}</span>`];
@@ -50,14 +56,16 @@
   // ---------- match flow ----------
   function start(mode) {
     window.Sfx.start();
-    game = { mode, waves: mode === 'waves' || mode === 'pair', score: [0, 0], wave: 1, hearts: S.BASE.maxHearts, levels: {}, names: mode === 'coop' ? ['You two', 'Bots'] : ['Red', 'Blue'] };
+    const [rule, who] = mode.split('-'), mini = net ? net.mini : GAMES[rule] ? rule : null, waves = mode === 'waves' || mode === 'pair';
+    game = { mode, waves, mini, solo: waves || who === 'solo', score: [0, 0], wave: 1, hearts: S.BASE.maxHearts, levels: {}, names: mode === 'coop' ? ['You two', 'Bots'] : who === 'solo' ? ['You', 'Bot'] : ['Red', 'Blue'] };
     newRound();
   }
   function newRound() {
     const seed = Math.floor(Math.random() * 2 ** 31), buddy = side => V.makeBot(0.45, { side, name: 'Bot' });
     // Solo moves on to the next map after every boss.
     const map = MAPS[(mapPick + (game.waves ? Math.floor((game.wave - 1) / 5) : 0)) % MAPS.length], opts = { seed, map };
-    if (net) Object.assign(opts, { rule: net.size === 1 ? 'duel' : 'team', players: Array.from({ length: net.size * 2 }, (_, i) => (net.slots[i] ? { side: i % 2, name: i === net.me ? 'You' : 'P' + (i + 1) } : buddy(i % 2))) });
+    if (net) Object.assign(opts, { rule: game.mini || (net.size === 1 ? 'duel' : 'team'), players: Array.from({ length: net.size * 2 }, (_, i) => (net.slots[i] ? { side: i % 2, name: i === net.me ? 'You' : 'P' + (i + 1) } : buddy(i % 2))) });
+    else if (game.mini) Object.assign(opts, { rule: game.mini, players: [{ side: 0, name: game.solo ? '' : 'P1' }, ...(!game.solo ? [{ side: 1, name: 'P2' }] : game.mini === 'aim' ? [] : [V.makeBot(0.5, { side: 1, name: 'Bot' })])] });
     else if (game.waves) {
       const bots = V.waveSpec(game.wave), stats = V.statsFor(S.BASE, game.levels), pals = Array.from({ length: stats.buddies + (game.mode === 'pair') }, () => V.makeBot(0.4 + game.wave * 0.02, { side: 0, name: 'Buddy' }));
       game.boss = V.bossFor(game.wave); game.bossGone = !!game.boss;
@@ -65,6 +73,7 @@
     } else if (game.mode === 'duel') Object.assign(opts, { rule: 'duel', players: [{ side: 0, name: 'P1' }, { side: 1, name: 'P2' }] });
     else if (game.mode === 'buddies') Object.assign(opts, { rule: 'team', players: [{ side: 0, name: 'P1' }, buddy(0), { side: 1, name: 'P2' }, buddy(1)] });
     else Object.assign(opts, { rule: 'team', players: [{ side: 0, name: 'P1' }, { side: 0, name: 'P2' }, buddy(1), buddy(1)] });
+    if (game.mini === 'aim') opts.chaos = false;
     world = S.createWorld(opts);
     game.map = map; game.round = (game.round || 0) + 1; P.reset(world, map);
     phase = 'ready'; timer = 2.4; tick = 0; paused = false; acc = 0; game.hud = '';
@@ -79,6 +88,12 @@
       else { banner('Snowed under!'); sfx('lose'); }
       return;
     }
+    if (game.mini) {
+      hud();
+      const alone = !world.players.some(p => p.side === 1);
+      banner(alone ? "Time's up!" : won < 0 ? "It's a tie!" : `${game.names[won]} ${game.names[won] === 'You' ? 'win' : 'wins'}!`);
+      return sfx(game.solo && won ? 'lose' : 'win');
+    }
     if (won < 0) return banner('Both hit!', 'Nobody gets a point');
     game.score[won]++; hud();
     const team = game.mode === 'coop' && won === 0;
@@ -92,6 +107,15 @@
       const cleared = game.wave - 1, record = cleared > best[game.mode];
       if (record) { best[game.mode] = cleared; try { localStorage.setItem(BEST[game.mode], cleared); } catch { /* fine */ } }
       return over('Snowed under!', `You cleared ${cleared} ${cleared === 1 ? 'wave' : 'waves'}. ${record ? "That's your new best!" : `Your best is ${best[game.mode]}.`}`);
+    }
+    if (game.mini) {
+      const [a, b] = world.points, name = GAMES[game.mini][0], won = world.winner;
+      if (!world.players.some(p => p.side === 1)) {
+        const record = a > best[game.mode];
+        if (record) { best[game.mode] = a; try { localStorage.setItem(BEST[game.mode], a); } catch { /* fine */ } }
+        return over(`${a} ${a === 1 ? 'point' : 'points'}!`, record ? "That's your new best!" : `Your best is ${best[game.mode]}.`);
+      }
+      return over(won < 0 ? "It's a tie!" : `${game.names[won]} ${game.names[won] === 'You' ? 'win' : 'wins'}!`, game.mini === 'snowman' ? `${name}: snowman health ${a} to ${b}.` : `${name}: ${a} to ${b}.`);
     }
     const champ = game.score.findIndex(s => s >= POINTS);
     if (champ < 0) return newRound();
@@ -142,11 +166,12 @@
   function toMenu() {
     if (net) { O.leave(); net = null; }
     phase = 'menu'; game = null; paused = false; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = '';
-    window.Menu.note(Object.fromEntries(Object.entries(best).filter(e => e[1]).map(([k, n]) => [k, `Best: ${n} ${n === 1 ? 'wave' : 'waves'}`])));
+    window.Menu.note(Object.fromEntries(Object.entries(best).filter(e => e[1]).map(([k, n]) => [k, `Best: ${n} ${k === 'aim-solo' ? 'point' : 'wave'}${n === 1 ? '' : 's'}`])));
     demo(); show('menu');
   }
 
   // ---------- online ----------
+  const title = () => `Online ${net.mini ? GAMES[net.mini][0] : `${net.size}v${net.size}`}`;
   const seats = () => net.slots.map(x => x || '');
   function lobby(title, text, o = {}) {
     show('lobby');
@@ -160,9 +185,9 @@
   const failed = e => { if (!net || e?.message === 'cancelled') return; net = null; O.leave(); lobby('No connection', NOPE[e?.message] || NOPE.other); };
   function dropped(title, text) { O.leave(); net = null; game = null; paused = false; phase = 'menu'; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = ''; demo(); lobby(title, text); }
 
-  async function hostGame(size) {
-    const me = net = { host: true, size, slots: [], me: 0, code: O.newCode(), memory: {}, log: [], seq: 0, sent: 0 };
-    lobby(`Online ${size}v${size}`, 'Connecting...');
+  async function hostGame(size, mini = null) {
+    const me = net = { host: true, size, mini, slots: [], me: 0, code: O.newCode(), memory: {}, log: [], seq: 0, sent: 0 };
+    lobby(title(), 'Connecting...');
     try { const room = await O.enter(me.code, hostPeers, () => net === me && failed()); if (net !== me) return; me.id = room.peers().find(p => p.sameTab)?.peer; hostPeers(room.peers()); } catch (e) { if (net === me) failed(e); }
   }
   function hostPeers(peers) {
@@ -180,11 +205,11 @@
     }
     if (!game || phase === 'over') for (const id of here) if (!net.slots.includes(id)) { let i = 1; while (i < net.size * 2 && net.slots[i]) i++; if (i < net.size * 2) net.slots[i] = id; }
     net.inputs = Object.fromEntries(peers.map(p => [p.peer, p.presence.i]));
-    if (before !== seats().join() || !net.told) { net.told = true; O.tell({ role: 'host', size: net.size, slots: seats() }); if (!game) hostLobby(); }
+    if (before !== seats().join() || !net.told) { net.told = true; O.tell({ role: 'host', size: net.size, mini: net.mini, slots: seats() }); if (!game) hostLobby(); }
   }
   function hostLobby() {
     const n = net.slots.filter(Boolean).length;
-    lobby(`Online ${net.size}v${net.size}`, n < 2 ? 'Tell your friend this code. They pick Online, then Join a friend.' : net.size === 1 ? 'Your friend is here!' : 'Start now, or wait for more friends. Bots fill the empty spots.', { code: net.code, seats: true, start: n > 1 });
+    lobby(title(), n < 2 ? 'Tell your friend this code. They pick Online, then Join a friend.' : net.size === 1 ? 'Your friend is here!' : 'Start now, or wait for more friends. Bots fill the empty spots.', { code: net.code, seats: true, start: n > 1 });
   }
   function hostSend(now) {
     if (!net?.host || !game || now - net.sent < 50) return;
@@ -207,18 +232,18 @@
     const host = net.hostId ? peers.find(p => p.peer === net.hostId) : peers.find(p => p.presence.role === 'host');
     if (!host) { if (net.hostId) dropped('The host left', 'The match is over.'); return; }
     const say = host.presence;
-    net.hostId = host.peer; net.size = say.size === 2 ? 2 : 1;
+    net.hostId = host.peer; net.size = say.size === 2 ? 2 : 1; net.mini = Object.hasOwn(GAMES, say.mini) ? say.mini : null;
     if (say.slots !== net.lastSlots && Array.isArray(say.slots)) {
       net.lastSlots = say.slots; net.slots = say.slots.slice(0, 4); net.me = net.slots.indexOf(peers.find(p => p.sameTab)?.peer);
-      if (!game) lobby(`Online ${net.size}v${net.size}`, net.me < 0 ? 'This game is full or has already started. Wait here for a free spot.' : 'You are in! The host starts the match.', { code: net.code, seats: true });
+      if (!game) lobby(title(), net.me < 0 ? 'This game is full or has already started. Wait here for a free spot.' : 'You are in! The host starts the match.', { code: net.code, seats: true });
     }
     if (say.s && say.s !== net.last && net.me >= 0) { net.last = say.s; net.heard = performance.now(); try { guestHear(say.s); } catch { /* skip a broken message */ } }
   }
   function guestHear(m) {
     if (!game || game.round !== m.rd) {
       const map = MAPS[m.m] || MAPS[0];
-      game = { mode: 'net', waves: false, score: [0, 0], levels: {}, names: ['Red', 'Blue'], round: m.rd, map };
-      world = S.createWorld({ rule: net.size === 1 ? 'duel' : 'team', chaos: false, map, players: m.p.slice(0, 4).map((a, i) => ({ side: a[0] ? 1 : 0, name: i === net.me ? 'You' : 'P' + (i + 1) })) });
+      game = { mode: 'net', waves: false, mini: net.mini, score: [0, 0], levels: {}, names: ['Red', 'Blue'], round: m.rd, map };
+      world = S.createWorld({ rule: net.mini || (net.size === 1 ? 'duel' : 'team'), chaos: false, map, players: m.p.slice(0, 4).map((a, i) => ({ side: a[0] ? 1 : 0, name: i === net.me ? 'You' : 'P' + (i + 1) })) });
       P.reset(world, map); phase = 'guest'; paused = false; show(null); resize();
     }
     N.unpack(world, m);
@@ -267,7 +292,7 @@
     for (const p of world.players) {
       if (p.kind === 'bot') { out[p.id] = B.think(world, p, STEP); continue; }
       if (net) { const i = world.players.indexOf(p); out[p.id] = i === net.me ? myInput() : N.unpackInput(net.inputs?.[net.slots[i]], net.memory[net.slots[i]] ||= {}); continue; }
-      if (game.waves) out[p.id] = myInput();
+      if (game.solo) out[p.id] = myInput();
       else out[p.id] = readKeys(KEYS[n++]);
     }
     return out;
@@ -339,7 +364,7 @@
     } else if (phase === 'ready') {
       timer -= dt;
       const n = Math.ceil(timer / 0.8);
-      if (n !== tick && n > 0) { tick = n; banner(String(n), !game.waves ? game.map.name : game.boss ? `Boss: ${game.boss.title}` : `Wave ${game.wave}`); sfx('tick'); }
+      if (n !== tick && n > 0) { tick = n; banner(String(n), game.mini ? GAMES[game.mini][1] : !game.waves ? game.map.name : game.boss ? `Boss: ${game.boss.title}` : `Wave ${game.wave}`); sfx('tick'); }
       if (timer <= 0) { phase = 'play'; tick = 0; banner('Throw!'); timer = 0.6; sfx('go'); }
     } else if (phase === 'play') {
       if (timer > 0 && (timer -= dt) <= 0) banner('');
@@ -349,6 +374,7 @@
     for (const e of world.events) {
       window.View.event(e); logEvent(e);
       if (phase !== 'menu') window.Sfx.play(e.type === 'roar' && e.boss === 'yeti' ? 'huss' : e.type);
+      if (e.type === 'overtime' && phase === 'play') { banner('Next hit wins!'); timer = 1.6; }
       if (e.type === 'blizzard' && phase === 'play') { banner('Blizzard!', 'The wind is bending your throws'); timer = 1.6; }
     }
     world.events.length = 0;
@@ -359,7 +385,7 @@
     if (phase === 'guest') guestStep(dt, now);
     else if (!paused || net) { acc += dt; while (acc >= STEP) { acc -= STEP; update(STEP); } }
     hostSend(now);
-    const live = (game?.waves || net) && ['play', 'guest'].includes(phase) && !paused, me = live && T.active() ? myself() : null;
+    const live = (game?.solo || net) && ['play', 'guest'].includes(phase) && !paused, me = live && T.active() ? myself() : null;
     if (me) $('pad').classList.toggle('empty', me.ammo === 0);
     window.View.draw(world, paused && !net ? 0 : dt, live ? (T.active() ? T.aimFrom(me, 240) : mouse) : null);
     requestAnimationFrame(frame);
@@ -367,10 +393,9 @@
   $('soundBtn').innerHTML = A.sound(true); $('pauseBtn').innerHTML = A.pause();
   P.init(canvas);
   $('maps').innerHTML = MAPS.map((m, i) => `<button class="map" data-map="${i}"><img src="${P.preview(m)}" alt=""><b>${m.name}</b></button>`).join('');
-  $('hubArt').innerHTML = A.ball();
   for (const b of document.querySelectorAll('[data-pad] i')) b.innerHTML = b.dataset.art === 'ball' ? A.ball() : A.card(b.dataset.art);
   $('joinForm').addEventListener('submit', e => { e.preventDefault(); window.Sfx.start(); joinGame($('codeInput').value); });
-  window.Menu.init(n => (n.mode ? start(n.mode) : n.host ? hostGame(n.host) : askCode()));
+  window.Menu.init(n => (n.mode ? start(n.mode) : n.host ? hostGame(n.host, n.mini) : askCode()));
   O.open(); // get the connection ready early
   showMaps(); toMenu(); resize(); requestAnimationFrame(frame);
 })();

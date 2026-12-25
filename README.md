@@ -6,6 +6,7 @@ A chaotic 2D snowball fight. Open `index.html` in a browser, on a computer, phon
 - **1v1:** two players on one keyboard, one hit wins the round, first to 5
 - **2 vs bots:** the same waves with a bot buddy
 - **2v2:** rivals with bot teammates, or two players together against bots
+- **Mini games:** Target shoot (45 seconds, gold targets are worth 3), Snowman smash (break theirs, guard yours) and Snow rush (most hits in 60 seconds). Alone, on one keyboard or online
 - **Online 1v1 and 2v2:** everyone on their own computer, aiming with the mouse. The host gets a 4-letter code, friends type it under Join a friend. Works only on the game's shared claude.ai page, for signed-in people who can open it (it uses that page's `room` feature)
 
 | | Solo and online | Player 1 | Player 2 |

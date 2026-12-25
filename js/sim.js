@@ -6,6 +6,9 @@
   const PILE_MAX = 10, REVIVE_TIME = 1.2, MAX_WALLS = 3;
   const BRICK = 8, TOUGH = { snow: 1, ice: 2, wood: 3 }; // walls are made of small bricks
 
+  // Mini games are played against the clock. Nobody is out for good: you get up again by yourself.
+  const MINI = { aim: 45, snowman: 100, rush: 60 }, OVERTIME = 20, SNOWMAN_HP = 12;
+
   const BASE = {
     speed: 215, pocket: 3, scoop: 0.6, pileScoop: 0.14, throwSpeed: 1, chargeTime: 0.6, ballR: 8,
     dashCd: 1.6, dashTime: 0.36, dashSpeed: 450, getUp: 0.42, wallHp: 1, wallCd: 1.4, dig: 0.34,
@@ -41,19 +44,21 @@
     };
   }
 
-  // rule: 'duel' (one hit), 'team' (knocked down, can be revived), 'waves' (side 0 has hearts)
+  // rule: 'duel' (one hit), 'team' (knocked down, can be revived), 'waves' (side 0 has hearts), or a mini game: 'aim', 'snowman', 'rush'
   function createWorld(o) {
     const w = {
       rule: o.rule, rng: makeRng(o.seed ?? 1), chaos: o.chaos !== false, time: 0, nextId: 1,
       players: [], balls: [], walls: [], piles: [], ice: [], pickups: [], events: [], drops: [], extra: [],
       reserve: (o.reserve || []).slice(), cap: o.cap || 8, winner: null,
       wind: 0, windT: 0, nextWind: 20, nextGiant: 9,
+      mini: o.rule in MINI, clock: MINI[o.rule] || 0, points: [0, 0], late: false, targets: [], specs: [], used: [0, 0], snowmen: [],
     };
+    if (o.rule === 'snowman') { w.snowmen = [0, 1].map(side => ({ side, x: side ? W - 105 : 105, y: 390, hp: SNOWMAN_HP, full: SNOWMAN_HP })); w.points = [SNOWMAN_HP, SNOWMAN_HP]; }
     for (const p of o.players) w.players.push(makePlayer(w, p));
     for (const p of w.players) if (p.stats.startPile) w.piles.push({ id: w.nextId++, side: p.side, x: p.x + (p.side ? 50 : -50), y: p.y, n: Math.min(PILE_MAX, p.stats.startPile) });
     if (o.map) for (const side of [0, 1]) {
       for (const i of o.map.ice) w.ice.push({ ...i, x: side ? W - i.x : i.x });
-      for (const h of o.map.hideouts) w.walls.push(makeWall(w, { side, owner: -1, x: side ? W - h.x : h.x, y: h.y, mat: h.mat, tough: TOUGH[h.mat], shape: side ? h.shape.map(row => [...row].reverse().join('')) : h.shape }));
+      if (o.rule !== 'aim') for (const h of o.map.hideouts) w.walls.push(makeWall(w, { side, owner: -1, x: side ? W - h.x : h.x, y: h.y, mat: h.mat, tough: TOUGH[h.mat], shape: side ? h.shape.map(row => [...row].reverse().join('')) : h.shape }));
     }
     if (w.chaos) {
       w.nextWind = 16 + w.rng() * 12;
@@ -107,8 +112,17 @@
     return b;
   }
 
+  // Who a throw goes to when nobody aims it.
+  function autoTarget(w, p) {
+    if (w.rule === 'aim') return { x: p.side ? 0 : W, y: p.y };
+    const man = w.snowmen.find(o => o.side !== p.side);
+    if (!man) return nearestFoe(w, p);
+    return [man, ...foes(w, p)].sort((a, b) => Math.abs(a.y - p.y) - Math.abs(b.y - p.y))[0]; // the one straight across from you
+  }
+
   function throwBall(w, p, aim) {
-    const foe = aim || nearestFoe(w, p) || { x: p.side ? 0 : W, y: p.y };
+    if (w.rule === 'aim') aim ||= autoTarget(w, p); // straight ahead: lining it up is the game
+    const foe = aim || autoTarget(w, p) || { x: p.side ? 0 : W, y: p.y };
     const angle = Math.atan2(foe.y - p.y, foe.x - p.x);
     p.throws++;
     const giant = p.giant || (p.stats.giantEvery > 0 && p.throws % p.stats.giantEvery === 0);
@@ -250,7 +264,7 @@
       p.charging = false; p.charge = 0; p.shovelT = p.digT = 0;
     }
 
-    const digging = input.shovel && !input.throw, scooping = input.scoop && !digging && !p.charging && p.ammo < s.pocket;
+    const digging = input.shovel && !input.throw && w.rule !== 'aim', scooping = input.scoop && !digging && !p.charging && p.ammo < s.pocket;
     p.action = digging ? 'dig' : scooping ? 'scoop' : '';
 
     if (p.dashT > 0) {
@@ -270,7 +284,7 @@
     pushOut(w, p);
 
     if (input.aim) p.face = Math.atan2(input.aim.y - p.y, input.aim.x - p.x);
-    else { const f = nearestFoe(w, p); if (f) p.face = Math.atan2(f.y - p.y, f.x - p.x); }
+    else { const f = autoTarget(w, p); if (f) p.face = Math.atan2(f.y - p.y, f.x - p.x); }
 
     // Shovel: a tap builds a wall, holding piles up snow.
     if (digging) {
@@ -322,9 +336,10 @@
     p.vx += (b.vx / d) * k; p.vy += (b.vy / d) * k;
     if (p.hearts <= 0) {
       p.hearts = 0; p.proneT = 0; p.shovelT = p.digT = 0; p.action = '';
-      if (w.rule === 'team') { p.down = true; p.reviveT = 0; } else p.out = true;
+      if (w.rule === 'team' || w.mini) { p.down = true; p.reviveT = 0; } else p.out = true;
       emit(w, 'knock', { x: p.x, y: p.y, side: p.side, id: p.id, boss: p.boss });
       if (w.rule === 'waves' && p.side === 1) snack(w);
+      if (w.rule === 'rush') w.points[1 - p.side]++;
     } else emit(w, 'hit', { x: p.x, y: p.y, side: p.side, id: p.id });
     return true;
   }
@@ -382,7 +397,19 @@
         if (!b.giant) return false;
       }
     }
-    for (const p of w.players) {
+    for (const o of w.targets) {
+      if (o.side !== b.side || o.hit || sweep(px, py, b.x, b.y, o) >= o.r + b.r) continue;
+      o.hit = true; w.points[o.side] += o.gold ? 3 : 1;
+      emit(w, 'point', { x: o.x, y: o.y, giant: o.gold, side: o.side });
+      if (!b.giant) return false;
+    }
+    for (const o of w.snowmen) {
+      if (o.side === b.side || o.hp <= 0 || b.dented || sweep(px, py, b.x, b.y, { x: o.x, y: o.y - 8 }) >= 34 + b.r) continue;
+      o.hp = Math.max(0, o.hp - (b.giant ? 3 : 1)); b.dented = true;
+      emit(w, o.hp ? 'dent' : 'crumble', { x: o.x, y: o.y, side: o.side });
+      if (!b.giant) return false;
+    }
+    if (w.rule !== 'aim') for (const p of w.players) {
       if (p.side === b.side || b.over === p.id || sweep(px, py, b.x, b.y, p) >= p.r + b.r) continue;
       if (p.dashT > 0 && standing(p)) { b.over = p.id; emit(w, 'jump', { x: p.x, y: p.y, side: p.side }); continue; } // jumped over: this ball can't hit them on landing either
       if (hitPlayer(w, p, b) && !b.giant) return false;
@@ -410,6 +437,39 @@
     }
   }
 
+  // Both sides get the very same targets in the same order, mirrored, so it is fair.
+  function targetSpec(w, n) {
+    while (w.specs.length <= n) {
+      const r = w.rng, gold = r() < 0.2;
+      w.specs.push({ gold, r: gold ? 17 : 23 + r() * 11, far: 160 + r() * 390, sway: gold || r() < 0.4 ? 35 + r() * 30 : 0, off: (r() - 0.5) * 90, life: gold ? 5 : 7 });
+    }
+    return w.specs[n];
+  }
+  function stepTargets(w, dt) {
+    for (const side of [0, 1]) for (let lane = 0; lane < 3; lane++) {
+      if (!w.players.some(p => p.side === side) || w.targets.some(o => o.side === side && o.lane === lane)) continue;
+      const s = targetSpec(w, w.used[side]++), base = 195 + lane * 195 + s.off;
+      w.targets.push({ id: w.nextId++, side, lane, x: side ? MID - s.far : MID + s.far, y: base, base, r: s.r, gold: s.gold, sway: s.sway, t: 0, life: s.life, wait: 0.35 });
+    }
+    w.targets = w.targets.filter(o => {
+      if (o.hit) return (o.wait -= dt) > 0;
+      o.t += dt; o.y = o.base + Math.sin(o.t * 1.9) * o.sway;
+      return o.t < o.life;
+    });
+  }
+  function stepMini(w, dt) {
+    if (w.rule === 'aim') stepTargets(w, dt);
+    if (w.rule === 'snowman') w.points = w.snowmen.map(o => o.hp);
+    w.clock = Math.max(0, w.clock - dt);
+    const [a, b] = w.points, alone = !w.players.some(p => p.side === 1), leader = a === b ? -1 : a > b ? 0 : 1;
+    if (w.rule === 'snowman' && (!a || !b)) w.winner = leader;
+    else if (w.clock <= 0) {
+      if (alone) w.winner = 0;
+      else if (leader >= 0 || (w.late && w.time > w.lateUntil)) w.winner = leader;
+      else if (!w.late) { w.late = true; w.lateUntil = w.time + OVERTIME; emit(w, 'overtime', {}); }
+    }
+  }
+
   const IDLE = { mx: 0, my: 0, aim: null, throw: false, scoop: false, shovel: false, dash: false, cast: null };
 
   function step(w, inputs, dt) {
@@ -425,8 +485,8 @@
 
     for (const p of w.players) {
       if (!p.down) continue;
-      const helper = w.players.some(q => q !== p && q.side === p.side && standing(q) && dist(p, q) < 58);
-      p.reviveT = helper ? p.reviveT + dt : Math.max(0, p.reviveT - dt);
+      const helper = w.mini || w.players.some(q => q !== p && q.side === p.side && standing(q) && dist(p, q) < 58);
+      p.reviveT = helper ? p.reviveT + dt * (w.mini ? 0.65 : 1) : Math.max(0, p.reviveT - dt);
       if (p.reviveT >= REVIVE_TIME) {
         p.down = false; p.hearts = 1; p.inv = 1.3; p.reviveT = 0;
         emit(w, 'revive', { x: p.x, y: p.y });
@@ -444,11 +504,12 @@
         emit(w, 'spawn', { x: p.x, y: p.y });
       }
     }
+    if (w.mini) return stepMini(w, dt);
     const up = side => w.players.some(p => p.side === side && standing(p) && (side || w.rule !== 'waves' || p.kind === 'human'));
     const a = up(0), b = up(1);
     if (!a || !b) w.winner = a ? 0 : b || w.rule === 'waves' ? 1 : -1; // -1: both hit at once, play it again
   }
 
-  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
+  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
