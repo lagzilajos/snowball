@@ -59,6 +59,35 @@
   }
   pad.addEventListener('contextmenu', e => e.preventDefault());
 
+  // ---------- menus and cards ----------
+  // Phones drop a tap when the finger slides a little, so we decide ourselves: down on a button and up on (or just beside) it is a press.
+  const NEAR = 12, SLIDE = 26;
+  let tap = null;
+  const gap = (b, t) => { const r = b.getBoundingClientRect(); return Math.hypot(Math.max(r.left - t.clientX, 0, t.clientX - r.right), Math.max(r.top - t.clientY, 0, t.clientY - r.bottom)); };
+  const dropTap = () => { tap?.b.classList.remove('pressed'); tap = null; };
+  function buttonAt(t, target) {
+    if (pad.contains(target) || target.closest?.('input')) return null;
+    const hit = target.closest?.('button'); if (hit) return hit.disabled ? null : hit;
+    const near = [...document.querySelectorAll('.screen:not([hidden]) button, nav button')].filter(b => !b.disabled && b.offsetWidth).map(b => [gap(b, t), b]).sort((a, b) => a[0] - b[0])[0];
+    return near && near[0] <= NEAR ? near[1] : null;
+  }
+  document.addEventListener('touchstart', e => {
+    const t = e.changedTouches[0], b = buttonAt(t, e.target);
+    if (!b) return;
+    dropTap(); tap = { b, id: t.identifier, y: t.clientY, scrolls: !!b.closest('.toolong') }; b.classList.add('pressed');
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    const t = tap && [...e.changedTouches].find(o => o.identifier === tap.id);
+    if (t && tap.scrolls && Math.abs(t.clientY - tap.y) > 10) dropTap(); // scrolling a tiny window, not pressing
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const t = tap && [...e.changedTouches].find(o => o.identifier === tap.id); if (!t) return;
+    const b = tap.b; dropTap();
+    if (e.cancelable) e.preventDefault(); // no second click from the browser
+    if (b.isConnected && b.offsetWidth && gap(b, t) <= SLIDE) b.click();
+  }, { passive: false });
+  document.addEventListener('touchcancel', dropTap);
+
   // Use whatever the player touched last: the screen, or a mouse and keyboard.
   addEventListener('pointerdown', e => { const now = e.pointerType === 'touch'; if (now !== on) { on = now; sync(); } }, true);
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || !/^(Key|Arrow|Space)/.test(e.code)) return; if (!keys) { keys = true; root.Menu?.refresh(); } if (on) { on = false; reset(); sync(); } }, true);

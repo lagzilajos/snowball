@@ -181,3 +181,6 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 .arena.wide { grid-column: span 2; } .strip { flex: 1; min-height: 60px; display: flex; position: relative; overflow: hidden; } .arena .strip img { flex: 1 1 0; min-width: 0; width: 0; height: 100%; position: relative; aspect-ratio: auto; object-fit: cover; object-position: 30% 60%; border-right: 3px solid var(--ink); } .strip img:last-child { border: 0; }
 @media (max-width: 640px) and (min-height: 481px) { #arenaRow { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; } .arena.wide { grid-column: span 1; } .arena { font-size: 18px; } .arena img, .arena i { aspect-ratio: 16 / 11; } .strip img:nth-child(n+5) { display: none; } }
 @media (max-height: 480px) { #banner.top { padding-top: 50px; } #banner.top strong { font-size: 34px; } }
+/* touch: show the press at once, and cards appear in place so they are easy to hit */
+.touch button.pressed { transform: translateY(3px); filter: brightness(1.15); } .touch .card { animation-name: appear; } @keyframes appear { from { opacity: 0; } }
+.touch .arena:hover { background: var(--deep); color: #fff; } .touch .arena.pressed { background: var(--sun); color: var(--ink); }
