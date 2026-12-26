@@ -399,3 +399,25 @@ test('flag maps: fair for both sides, room to start and get up, and a way from b
     assert.ok(v.points[0] > 0, map.id + ': a lone runner brings the flag home');
   }
 });
+
+test('always changing: every map comes by in one match, nobody gets stuck, guests can follow', () => {
+  const all = [...M.FLAG_MAPS, ...M.MAPS];
+  for (let seed = 1; seed <= 4; seed++) {
+    const w = S.createWorld({ rule: 'flag', seed, map: all[0], maps: all, players: [0, 1, 0, 1].map(side => V.flagBot({ side })) }), copy = mini('flag', [0, 1, 0, 1].map(side => ({ side })));
+    const seen = new Set([w.map.id]); let t = 0;
+    while (w.winner === null && t < 230) {
+      const inp = {}; for (const p of w.players) inp[p.id] = B.think(w, p, DT);
+      const had = w.flags.map(f => f.by); S.step(w, inp, DT); t += DT;
+      if (w.events.some(e => e.type === 'newmap')) {
+        seen.add(w.map.id);
+        w.players.forEach(p => assert.ok(S.free(w, p.x, p.y, S.R), 'nobody inside a wall'));
+        w.flags.forEach((f, i) => { if (f.home) assert.deepEqual({ x: f.x, y: f.y }, S.baseOf(w, f.side)); else if (had[i] !== null && f.by !== null) assert.equal(f.by, had[i], 'still carrying it'); });
+        S.swapMap(copy, w.map); N.unpack(copy, JSON.parse(JSON.stringify(N.pack(w))));
+        assert.deepEqual(copy.walls.map(o => [o.x, o.y, o.bricks]), w.walls.map(o => [Math.round(o.x), Math.round(o.y), o.bricks])); assert.deepEqual(copy.ice, w.ice);
+      }
+      w.events = [];
+    }
+    if (t >= 179) assert.equal(seen.size, 7);
+    if (process.env.SHOW) console.log('changing', w.points, t.toFixed(0), seen.size);
+  }
+});

@@ -40,6 +40,8 @@
     scoop: () => tone('sine', 380, 720, 0.08, 0.35),
     empty: () => tone('square', 130, 100, 0.08, 0.18),
     point: () => { tone('square', 660, 660, 0.07, 0.22); tone('square', 990, 990, 0.12, 0.22, 0.07); },
+    mapsoon: () => [0, 0.16].forEach(at => tone('square', 440, 440, 0.09, 0.2, at)),
+    newmap: () => { hiss(500, 0.5, 0.8, 1); tone('sine', 300, 900, 0.35, 0.3); },
     grab: () => { tone('square', 520, 780, 0.1, 0.22); tone('square', 780, 1040, 0.12, 0.22, 0.09); },
     drop: () => tone('square', 500, 180, 0.22, 0.25),
     flagback: () => { tone('sine', 600, 600, 0.1, 0.35); tone('sine', 900, 900, 0.16, 0.35, 0.1); },

@@ -11,7 +11,7 @@
 
   const canvas = $('field'), held = new Set(), mouse = { x: 900, y: 380, left: false, right: false };
   let game = null, world = null, phase = 'menu', timer = 0, tick = 0, paused = false, muted = false, acc = 0;
-  let arena = -1, chosen = null; // capture the flag: the map (-1 is a surprise) and what to do once it is picked
+  let arena = -1, chosen = null; // capture the flag: the map (-1 is a surprise, -2 changes all the time) and what to do once it is picked
   let mapPick = 0; try { mapPick = Math.min(MAPS.length - 1, +localStorage.getItem('snowball-map') || 0); } catch { /* fine */ }
   const BEST = { waves: 'snowball-best', pair: 'snowball-best-pair', 'aim-solo': 'snowball-best-aim' }, best = { waves: 0, pair: 0, 'aim-solo': 0 };
   const GAMES = { aim: ['Target shoot', 'Hit your colour. Gold is worth 3!'], snowman: ['Snowman smash', 'Break theirs, guard yours'], rush: ['Snow rush', 'Most hits in 60 seconds'], flag: ['Capture the flag', 'Steal their flag and bring it home'] };
@@ -28,7 +28,7 @@
     $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over' || id === 'lobby';
     if (id && !T.active()) $(id).querySelector('button')?.focus({ preventScroll: true });
   }
-  function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!'); if (text !== $('bannerText').textContent) { $('bannerText').textContent = text; $('bannerText').style.animation = 'none'; void $('bannerText').offsetWidth; $('bannerText').style.animation = ''; } $('bannerSmall').textContent = small; }
+  function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!' || text === 'New map in 3!' || ALL.some(m => m.name === text)); if (text !== $('bannerText').textContent) { $('bannerText').textContent = text; $('bannerText').style.animation = 'none'; void $('bannerText').offsetWidth; $('bannerText').style.animation = ''; } $('bannerSmall').textContent = small; }
   const owned = () => V.CARDS.filter(c => game?.levels[c.id]).map(c => `<span class="own k-${c.kind}" title="${c.name}">${A.card(c.id)}<b>${game.levels[c.id]}</b></span>`).join('');
   function setHud(left, mid) {
     if (game.hud === left + mid) return;
@@ -66,7 +66,7 @@
   function newRound() {
     const seed = Math.floor(Math.random() * 2 ** 31), buddy = side => (game.mini === 'flag' ? V.flagBot({ side, name: 'Bot' }) : V.makeBot(0.45, { side, name: 'Bot' }));
     // Solo moves on to the next map after every boss.
-    const surprise = ARENAS.filter(m => m !== lastArena), map = game.mini === 'flag' ? ARENAS[arena] || surprise[Math.floor(Math.random() * surprise.length)] : MAPS[(mapPick + (game.waves ? Math.floor((game.wave - 1) / 5) : 0)) % MAPS.length], opts = { seed, map };
+    const surprise = ARENAS.filter(m => m !== lastArena), map = game.mini === 'flag' ? ARENAS[arena === -2 ? 1 : arena] || surprise[Math.floor(Math.random() * surprise.length)] : MAPS[(mapPick + (game.waves ? Math.floor((game.wave - 1) / 5) : 0)) % MAPS.length], opts = { seed, map };
     if (net) Object.assign(opts, { rule: game.mini || (net.size === 1 ? 'duel' : 'team'), players: Array.from({ length: net.size * 2 }, (_, i) => (net.slots[i] ? { side: i % 2, name: i === net.me ? 'You' : 'P' + (i + 1) } : buddy(i % 2))) });
     else if (game.mini === 'flag') Object.assign(opts, { rule: 'flag', players: game.solo ? [{ side: 0, name: '' }, V.flagBot({ side: 0, name: 'Buddy' }), buddy(1), buddy(1)] : [{ side: 0, name: 'P1' }, buddy(0), { side: 1, name: 'P2' }, buddy(1)] });
     else if (game.mini) Object.assign(opts, { rule: game.mini, players: [{ side: 0, name: game.solo ? '' : 'P1' }, ...(!game.solo ? [{ side: 1, name: 'P2' }] : game.mini === 'aim' ? [] : [V.makeBot(0.5, { side: 1, name: 'Bot' })])] });
@@ -78,8 +78,10 @@
     else if (game.mode === 'buddies') Object.assign(opts, { rule: 'team', players: [{ side: 0, name: 'P1' }, buddy(0), { side: 1, name: 'P2' }, buddy(1)] });
     else Object.assign(opts, { rule: 'team', players: [{ side: 0, name: 'P1' }, { side: 0, name: 'P2' }, buddy(1), buddy(1)] });
     if (game.mini === 'aim') opts.chaos = false;
+    if (game.mini === 'flag' && arena === -2) opts.maps = [map, ...ARENAS.filter(m => m !== map).map(m => [Math.random(), m]).sort((a, b) => a[0] - b[0]).map(a => a[1])];
     world = S.createWorld(opts);
     if (game.mini === 'flag') lastArena = map;
+    game.changing = !!opts.maps;
     game.map = map; game.round = net ? net.rounds = (net.rounds || 0) + 1 : (game.round || 0) + 1; // online it keeps counting, so guests notice a rematch
     P.reset(world, map);
     phase = 'ready'; timer = 2.4; tick = 0; paused = false; acc = 0; game.hud = '';
@@ -253,6 +255,7 @@
       world = S.createWorld({ rule: net.mini || (net.size === 1 ? 'duel' : 'team'), chaos: false, map, players: m.p.slice(0, 4).map((a, i) => ({ side: a[0] ? 1 : 0, name: i === net.me ? 'You' : 'P' + (i + 1) })) });
       P.reset(world, map); phase = 'guest'; paused = false; show(null); resize();
     }
+    if (ALL[m.m] && ALL[m.m] !== game.map) { game.map = ALL[m.m]; S.swapMap(world, game.map); P.repaint(world, game.map); } // the field changed
     N.unpack(world, m);
     world.players.forEach((p, i) => { p.name = i === net.me ? 'You' : p.kind === 'bot' ? 'Bot' : 'P' + (i + 1); });
     game.score = m.sc.map(n => Math.max(0, Math.min(POINTS, n | 0))).slice(0, 2); hud();
@@ -377,7 +380,7 @@
     } else if (phase === 'ready') {
       timer -= dt;
       const n = Math.ceil(timer / 0.8);
-      if (n !== tick && n > 0) { tick = n; banner(String(n), game.mini === 'flag' ? `${game.map.name}. ${GAMES.flag[1]}` : game.mini ? GAMES[game.mini][1] : !game.waves ? game.map.name : game.boss ? `Boss: ${game.boss.title}` : `Wave ${game.wave}`); sfx('tick'); }
+      if (n !== tick && n > 0) { tick = n; banner(String(n), game.mini === 'flag' ? `${game.changing ? 'The map keeps changing!' : game.map.name + '.'} ${GAMES.flag[1]}` : game.mini ? GAMES[game.mini][1] : !game.waves ? game.map.name : game.boss ? `Boss: ${game.boss.title}` : `Wave ${game.wave}`); sfx('tick'); }
       if (timer <= 0) { phase = 'play'; tick = 0; banner('Throw!'); timer = 0.6; sfx('go'); }
     } else if (phase === 'play') {
       if (timer > 0 && (timer -= dt) <= 0) banner('');
@@ -387,6 +390,8 @@
     for (const e of world.events) {
       window.View.event(e); logEvent(e);
       if (phase !== 'menu') window.Sfx.play(e.type === 'roar' && e.boss === 'yeti' ? 'huss' : e.type);
+      if (e.type === 'mapsoon' && phase === 'play') { banner('New map in 3!'); timer = 1.4; }
+      if (e.type === 'newmap') { game.map = world.map; P.repaint(world, game.map); if (phase === 'play') { banner(game.map.name); timer = 1.4; } }
       if (e.type === 'capture' && phase === 'play' && world.winner === null) { banner(`${game.names[e.side]} ${game.names[e.side] === 'Bots' ? 'score' : 'scores'}!`); timer = 1.3; }
       if (e.type === 'overtime' && phase === 'play') { banner('Next hit wins!'); timer = 1.6; }
       if (e.type === 'blizzard' && phase === 'play') { banner('Blizzard!', 'The wind is bending your throws'); timer = 1.6; }
@@ -407,7 +412,7 @@
   $('soundBtn').innerHTML = A.sound(true); $('pauseBtn').innerHTML = A.pause();
   P.init(canvas);
   $('maps').innerHTML = MAPS.map((m, i) => `<button class="map" data-map="${i}"><img src="${P.preview(m)}" alt=""><b>${m.name}</b></button>`).join('');
-  $('arenaRow').innerHTML = ARENAS.map((m, i) => `<button class="arena" data-arena="${i}"><img src="${P.preview(m, 'flag')}" alt=""><b>${m.name}</b></button>`).join('') + '<button class="arena" data-arena="-1"><i aria-hidden="true">?</i><b>Surprise me</b></button>';
+  $('arenaRow').innerHTML = `<button class="arena wide" data-arena="-2"><span class="strip">${ARENAS.map(m => `<img src="${P.preview(m, 'flag')}" alt="">`).join('')}</span><b>Always changing</b></button>` + ARENAS.map((m, i) => `<button class="arena" data-arena="${i}"><img src="${P.preview(m, 'flag')}" alt=""><b>${m.name}</b></button>`).join('') + '<button class="arena" data-arena="-1"><i aria-hidden="true">?</i><b>Surprise me</b></button>';
   for (const b of document.querySelectorAll('[data-pad] i')) b.innerHTML = b.dataset.art === 'ball' ? A.ball() : A.card(b.dataset.art);
   $('joinForm').addEventListener('submit', e => { e.preventDefault(); window.Sfx.start(); joinGame($('codeInput').value); });
   const go = n => (n.mode ? start(n.mode) : n.host ? hostGame(n.host, n.mini) : askCode());

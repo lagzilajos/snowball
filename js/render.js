@@ -210,6 +210,7 @@
       case 'jump': say(e.x, e.y - 96, 'Jumped!', '#176130'); break;
       case 'flop': puff(e.x, e.y + 14, 16, 130, SHADE); mark(e.x, e.y + 16, 24); break;
       case 'point': puff(e.x, e.y, e.giant ? 26 : 14, 180, e.giant ? '#ffd23f' : TEAM[e.side ? 1 : 0].c); say(e.x, e.y - 50, e.giant ? '+3' : '+1', TEAM[e.side ? 1 : 0].d); break;
+      case 'newmap': for (let i = 0; i < 9; i++) puff(80 + i * 140, 160 + (i * 197) % 480, 26, 220); shake = Math.max(shake, 7); break;
       case 'grab': puff(e.x, e.y, 14, 150, TEAM[e.side ? 1 : 0].c); say(e.x, e.y - 100, 'Got the flag!', TEAM[e.side ? 1 : 0].d); break;
       case 'drop': puff(e.x, e.y, 10, 120, TEAM[e.side ? 1 : 0].c); say(e.x, e.y - 110, 'Dropped!', TEAM[e.side ? 1 : 0].d); break;
       case 'flagback': puff(e.x, e.y, 22, 170, TEAM[e.side ? 1 : 0].c); say(e.x, e.y - 100, 'Flag is back!', TEAM[e.side ? 1 : 0].d); break;
@@ -488,5 +489,5 @@
   const colours = side => ({ ...COMMON, ...TEAM[side] });
   const face = (side, cls) => art([...HAT, ...BODY.down.slice(0, 4)], colours(side), cls);
   const figure = (side, cls) => art([...HAT, ...BODY.right, ...LEGS.side[0]], colours(side), cls);
-  root.View = { init, reset, preview, event, draw, art, face, figure };
+  root.View = { init, reset, repaint: paintField, preview, event, draw, art, face, figure };
 })(window);

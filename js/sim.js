@@ -4,6 +4,7 @@
   const TOP = 96, BOTTOM = 690, EDGE = 34, GAP = 30; // GAP: how close you can get to the middle line
   const TAP = 0.22; // shovel held for less than this = wall, longer = pile
   const PILE_MAX = 10, REVIVE_TIME = 1.2, MAX_WALLS = 3;
+  const MAP_TIME = 25; // seconds until the field changes, when it does: all seven maps fit in one match
   const BRICK = 8, TOUGH = { snow: 1, ice: 2, wood: 3 }; // walls are made of small bricks
 
   // Mini games are played against the clock. Nobody is out for good: you get up again by yourself.
@@ -58,11 +59,8 @@
     for (const p of o.players) w.players.push(makePlayer(w, p));
     if (o.rule === 'flag') for (const side of [0, 1]) w.players.filter(p => p.side === side).forEach((p, i) => { const b = baseOf(w, side); p.x = b.x + (side ? -128 : 128); p.y = b.y + (i % 2) * (b.y > 500 ? -130 : 130); });
     for (const p of w.players) if (p.stats.startPile) w.piles.push({ id: w.nextId++, side: p.side, x: p.x + (p.side ? 50 : -50), y: p.y, n: Math.min(PILE_MAX, p.stats.startPile) });
-    const flipY = (side, y) => (side && o.map.turn ? FLIP - y : y), flipRows = (side, rows) => { const out = side ? rows.map(row => [...row].reverse().join('')) : rows; return side && o.map.turn ? [...out].reverse() : out; };
-    if (o.map) for (const side of [0, 1]) {
-      for (const i of o.map.ice) w.ice.push({ ...i, x: side ? W - i.x : i.x, y: flipY(side, i.y) });
-      if (o.rule !== 'aim') for (const h of o.map.hideouts) w.walls.push(makeWall(w, { side, owner: -1, x: side ? W - h.x : h.x, y: flipY(side, h.y), mat: h.mat, tough: TOUGH[h.mat], shape: flipRows(side, h.shape) }));
-    }
+    if (o.map) placeMap(w);
+    if (o.maps?.length > 1) { w.maps = o.maps; w.mapAt = 0; w.mapT = MAP_TIME; }
     if (w.chaos) {
       w.nextWind = 16 + w.rng() * 12;
       if (o.map) return w;
@@ -70,6 +68,30 @@
       w.ice.push({ x, y, rx, ry: rx * 0.55 }, { x: W - x, y, rx, ry: rx * 0.55 });
     }
     return w;
+  }
+
+  // Put the ponds and hideouts of w.map on the field.
+  function placeMap(w) {
+    const flipY = (side, y) => (side && w.map.turn ? FLIP - y : y), flipRows = (side, rows) => { const out = side ? rows.map(row => [...row].reverse().join('')) : rows; return side && w.map.turn ? [...out].reverse() : out; };
+    for (const side of [0, 1]) {
+      for (const i of w.map.ice) w.ice.push({ ...i, x: side ? W - i.x : i.x, y: flipY(side, i.y) });
+      if (w.rule !== 'aim') for (const h of w.map.hideouts) w.walls.push(makeWall(w, { side, owner: -1, x: side ? W - h.x : h.x, y: flipY(side, h.y), mat: h.mat, tough: TOUGH[h.mat], shape: flipRows(side, h.shape) }));
+    }
+  }
+  // The field changes during the match: new hideouts and ponds, flags at home move to the new bases, everybody plays on.
+  function swapMap(w, map) {
+    w.map = map; w.walls = []; w.ice = []; w.pickups = [];
+    placeMap(w);
+    for (const f of w.flags) if (f.home) Object.assign(f, baseOf(w, f.side));
+    for (const o of [...w.players, ...w.flags.filter(f => !f.home && f.by === null)]) Object.assign(o, roomNear(w, o));
+    w.piles = w.piles.filter(o => free(w, o.x, o.y));
+  }
+  function roomNear(w, o) {
+    for (let d = 0; d < 260; d += 12) for (let k = 0; k < (d ? 16 : 1); k++) {
+      const x = o.x + Math.cos(k * Math.PI / 8) * d, y = o.y + Math.sin(k * Math.PI / 8) * d;
+      if (x >= EDGE && x <= W - EDGE && y >= TOP && y <= BOTTOM && free(w, x, y, R + 1)) return { x, y };
+    }
+    return { x: o.x, y: o.y };
   }
 
   function makeWall(w, o) {
@@ -490,6 +512,11 @@
     if (w.rule === 'flag') stepFlags(w, dt);
     if (w.rule === 'aim') stepTargets(w, dt);
     if (w.rule === 'snowman') w.points = w.snowmen.map(o => o.hp);
+    if (w.maps) {
+      const was = w.mapT; w.mapT -= dt;
+      if (was > 3 && w.mapT <= 3) emit(w, 'mapsoon', {});
+      if (w.mapT <= 0) { w.mapT = MAP_TIME; w.mapAt = (w.mapAt + 1) % w.maps.length; swapMap(w, w.maps[w.mapAt]); emit(w, 'newmap', { x: MID, y: 390 }); }
+    }
     w.clock = Math.max(0, w.clock - dt);
     const [a, b] = w.points, alone = !w.players.some(p => p.side === 1), leader = a === b ? -1 : a > b ? 0 : 1;
     if (w.rule === 'snowman' && (!a || !b)) w.winner = leader;
@@ -542,6 +569,6 @@
     if (!a || !b) w.winner = a ? 0 : b || w.rule === 'waves' ? 1 : -1; // -1: both hit at once, play it again
   }
 
-  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, baseOf, free, carries, minX, maxX, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
+  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, MAP_TIME, swapMap, baseOf, free, carries, minX, maxX, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
