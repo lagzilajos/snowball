@@ -29,6 +29,9 @@
     <div id="tree"><svg id="lines" aria-hidden="true"></svg><div id="treeCols"></div></div>
     <div class="panel bar"><b>Map</b><div id="maps"></div><button data-do="help" class="quiet">Controls</button></div>
   </section>
+  <section class="screen" id="arenas" hidden>
+    <h2>Pick a map</h2><div id="arenaRow"></div><button data-do="noarena" class="quiet">Back</button>
+  </section>
   <section class="screen" id="help" hidden>
     <h2>Controls</h2>
     <div class="panel keys">
@@ -66,7 +69,7 @@
     <div class="panel box"><h2 id="pausedTitle">Paused</h2><div class="owned" id="pausedOwn"></div><button data-do="resume">Keep playing</button><button data-do="again" id="restartBtn" class="quiet">Start over</button><button data-do="menu" class="quiet">Main menu</button></div>
   </section>
   <section class="screen" id="over" hidden>
-    <div class="panel box"><h2 id="overTitle"></h2><p id="overText"></p><div class="owned" id="overOwn"></div><button data-do="again" id="againBtn">Play again</button><button data-do="menu" class="quiet">Main menu</button></div>
+    <div class="panel box"><h2 id="overTitle"></h2><p id="overText"></p><div class="owned" id="overOwn"></div><button data-do="again" id="againBtn">Play again</button><button data-do="arenas" id="arenaBtn" class="quiet">Other map</button><button data-do="menu" class="quiet">Main menu</button></div>
   </section>
 </main>
 <script src="js/sim.js"></script>

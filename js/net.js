@@ -44,7 +44,7 @@
       const was = old.get(a[0]), x = num(a[1]), y = num(a[2]);
       return { id: a[0], x: was ? was.x + (x - was.x) * 0.3 : x, y: was ? was.y + (y - was.y) * 0.3 : y, vx: num(a[3]), vy: num(a[4]), r: num(a[5], 1, 40), giant: !!a[6], t: num(a[7], 0, 9), life: num(a[8], 0.1, 9), side: a[9] ? 1 : 0 };
     });
-    w.walls = m.w.slice(0, 24).map(a => {
+    w.walls = m.w.slice(0, 40).map(a => {
       const cols = num(a[6], 1, 12) | 0, rows = num(a[7], 1, 16) | 0, bricks = unpackBricks(a[8], cols * rows);
       return { id: a[0], side: a[1] ? 1 : 0, x: num(a[2]), y: num(a[3]), mat: MATS[a[4]] || 'snow', tough: num(a[5], 1, 3), cols, rows, hw: cols * S.BRICK / 2, hh: rows * S.BRICK / 2, bricks };
     });

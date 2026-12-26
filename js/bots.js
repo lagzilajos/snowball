@@ -18,9 +18,38 @@
     return out;
   }
 
+  // Find the way around walls: a search over a coarse grid, looked up again a few times a second.
+  const CELL = 32, COLS = Math.ceil(S.W / CELL), ROWS = Math.ceil((S.BOTTOM - S.TOP) / CELL);
+  const cx = i => (i % COLS + 0.5) * CELL, cy = i => S.TOP + (Math.floor(i / COLS) + 0.5) * CELL;
+  const cellAt = (x, y) => S.clamp(Math.floor((y - S.TOP) / CELL), 0, ROWS - 1) * COLS + S.clamp(Math.floor(x / CELL), 0, COLS - 1);
+  function clear(w, a, b) { const n = Math.ceil(S.dist(a, b) / 14); for (let i = 1; i < n; i++) if (!S.free(w, a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, S.R + 1)) return false; return true; }
+  function route(w, p, goal) {
+    if (clear(w, p, goal)) return goal;
+    const from = cellAt(p.x, p.y), to = cellAt(goal.x, goal.y), next = new Int16Array(COLS * ROWS).fill(-1), open = new Map(), queue = [to];
+    const ok = i => { if (!open.has(i)) open.set(i, i === from || i === to || S.free(w, cx(i), cy(i), S.R)); return open.get(i); };
+    next[to] = to;
+    for (let q = 0; q < queue.length && next[from] < 0; q++) {
+      const i = queue[q], x = i % COLS, y = Math.floor(i / COLS);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const nx = x + dx, ny = y + dy, j = ny * COLS + nx;
+        if (nx < 1 || ny < 0 || nx >= COLS - 1 || ny >= ROWS || next[j] >= 0 || !ok(j)) continue;
+        if (dx && dy && !(ok(y * COLS + nx) && ok(ny * COLS + x))) continue; // no cutting corners
+        next[j] = i; queue.push(j);
+      }
+    }
+    if (next[from] < 0) return goal; // walled in: just push on
+    let way = null;
+    for (let i = next[from], n = 0; n < 9; i = next[i], n++) { // the farthest point we can walk to in a straight line
+      const at = { x: cx(i), y: cy(i) };
+      if (way && !clear(w, p, at)) break;
+      way = at; if (i === to) break;
+    }
+    return way;
+  }
+
   // Capture the flag: where to go now. Every few seconds the bots of a team decide again who attacks and who guards.
   function flagJob(w, p, b, dt) {
-    const own = w.flags[p.side], other = w.flags[1 - p.side], base = S.baseOf(p.side), mates = w.players.filter(q => q.side === p.side && q !== p);
+    const own = w.flags[p.side], other = w.flags[1 - p.side], base = S.baseOf(w, p.side), mates = w.players.filter(q => q.side === p.side && q !== p);
     b.jobT = (b.jobT || 0) - dt;
     if (b.jobT <= 0) { b.jobT = 6 + w.rng() * 5; const bots = mates.filter(q => q.kind === 'bot' && q.brain?.job); b.job = bots.length ? (bots[0].brain.job === 'attack' ? 'guard' : 'attack') : w.rng() < 0.6 ? 'attack' : 'guard'; b.flank = w.rng() < 0.5 ? 165 : 640; }
     const closest = f => !mates.some(q => S.standing(q) && S.dist(q, f) < S.dist(p, f));
@@ -76,6 +105,11 @@
 
     const go = (x, y) => {
       if (b.evadeT > 0 || b.aroundT > 0) return;
+      if (w.flags.length) {
+        b.wayT = (b.wayT || 0) - dt;
+        if (b.wayT <= 0 || !b.way || S.dist(b.way, p) < 14 || Math.hypot(b.wayX - x, b.wayY - y) > 60) { b.way = route(w, p, { x, y }); b.wayX = x; b.wayY = y; b.wayT = 0.35; }
+        x = b.way.x; y = b.way.y;
+      }
       const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy);
       if (d > 10) { out.mx = dx / d; out.my = dy / d; }
     };

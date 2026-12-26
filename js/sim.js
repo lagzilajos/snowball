@@ -47,19 +47,21 @@
   // rule: 'duel' (one hit), 'team' (knocked down, can be revived), 'waves' (side 0 has hearts), or a mini game: 'aim', 'snowman', 'rush', 'flag'
   function createWorld(o) {
     const w = {
-      rule: o.rule, rng: makeRng(o.seed ?? 1), chaos: o.chaos !== false, time: 0, nextId: 1,
+      rule: o.rule, map: o.map || null, rng: makeRng(o.seed ?? 1), chaos: o.chaos !== false, time: 0, nextId: 1,
       players: [], balls: [], walls: [], piles: [], ice: [], pickups: [], events: [], drops: [], extra: [],
       reserve: (o.reserve || []).slice(), cap: o.cap || 8, winner: null,
       wind: 0, windT: 0, nextWind: 20, nextGiant: 9,
       mini: o.rule in MINI, clock: MINI[o.rule] || 0, points: [0, 0], late: false, targets: [], specs: [], used: [0, 0], snowmen: [], flags: [],
     };
-    if (o.rule === 'flag') w.flags = [0, 1].map(side => ({ side, ...baseOf(side), home: true, by: null, t: 0 }));
+    if (o.rule === 'flag') w.flags = [0, 1].map(side => ({ side, ...baseOf(w, side), home: true, by: null, t: 0 }));
     if (o.rule === 'snowman') { w.snowmen = [0, 1].map(side => ({ side, x: side ? W - 105 : 105, y: 390, hp: SNOWMAN_HP, full: SNOWMAN_HP })); w.points = [SNOWMAN_HP, SNOWMAN_HP]; }
     for (const p of o.players) w.players.push(makePlayer(w, p));
+    if (o.rule === 'flag') for (const side of [0, 1]) w.players.filter(p => p.side === side).forEach((p, i) => { const b = baseOf(w, side); p.x = b.x + (side ? -128 : 128); p.y = b.y + (i % 2) * (b.y > 500 ? -130 : 130); });
     for (const p of w.players) if (p.stats.startPile) w.piles.push({ id: w.nextId++, side: p.side, x: p.x + (p.side ? 50 : -50), y: p.y, n: Math.min(PILE_MAX, p.stats.startPile) });
+    const flipY = (side, y) => (side && o.map.turn ? FLIP - y : y), flipRows = (side, rows) => { const out = side ? rows.map(row => [...row].reverse().join('')) : rows; return side && o.map.turn ? [...out].reverse() : out; };
     if (o.map) for (const side of [0, 1]) {
-      for (const i of o.map.ice) w.ice.push({ ...i, x: side ? W - i.x : i.x });
-      if (o.rule !== 'aim') for (const h of o.map.hideouts) w.walls.push(makeWall(w, { side, owner: -1, x: side ? W - h.x : h.x, y: h.y, mat: h.mat, tough: TOUGH[h.mat], shape: side ? h.shape.map(row => [...row].reverse().join('')) : h.shape }));
+      for (const i of o.map.ice) w.ice.push({ ...i, x: side ? W - i.x : i.x, y: flipY(side, i.y) });
+      if (o.rule !== 'aim') for (const h of o.map.hideouts) w.walls.push(makeWall(w, { side, owner: -1, x: side ? W - h.x : h.x, y: flipY(side, h.y), mat: h.mat, tough: TOUGH[h.mat], shape: flipRows(side, h.shape) }));
     }
     if (w.chaos) {
       w.nextWind = 16 + w.rng() * 12;
@@ -94,7 +96,10 @@
   const foes = (w, p) => w.players.filter(q => q.side !== p.side && standing(q));
   const nearestFoe = (w, p) => foes(w, p).sort((a, b) => dist(a, p) - dist(b, p))[0] || null;
   const onIce = (w, p) => w.ice.some(i => ((p.x - i.x) / i.rx) ** 2 + ((p.y - i.y) / i.ry) ** 2 < 1);
-  const baseOf = side => ({ x: side ? W - FLAG_X : FLAG_X, y: FLAG_Y });
+  const FLIP = TOP + BOTTOM; // turning a map around: y becomes FLIP - y
+  const baseOf = (w, side) => { const b = w.map?.base || { x: FLAG_X, y: FLAG_Y }; return { x: side ? W - b.x : b.x, y: side && w.map?.turn ? FLIP - b.y : b.y }; };
+  // Is there room for a player here?
+  const free = (w, x, y, room = R + 4) => !w.walls.some(o => { if (Math.abs(x - o.x) > o.hw + room || Math.abs(y - o.y) > o.hh + room) return false; let hit = false; eachBrick(o, (i, bx, by) => { hit ||= Math.hypot(Math.max(0, Math.abs(x - bx) - BRICK / 2), Math.max(0, Math.abs(y - by) - BRICK / 2)) < room; }); return hit; });
   const carries = (w, p) => w.flags.some(f => f.by === p.id);
   // Everybody stays on their own half, except when there is a flag to steal.
   const minX = (side, w) => (side && w?.rule !== 'flag' ? MID + GAP : EDGE);
@@ -434,7 +439,8 @@
     }
     if ((w.nextGiant -= dt) <= 0) {
       w.nextGiant = 13 + w.rng() * 6;
-      const x = 330 + w.rng() * 230, y = 150 + w.rng() * 480; // one each side, so it stays fair
+      let x, y, tries = 0; // one each side, so it stays fair
+      do { x = 330 + w.rng() * 230; y = 150 + w.rng() * 480; } while (++tries < 12 && !(free(w, x, y) && free(w, W - x, y)));
       for (const [side, gx] of [[0, x], [1, W - x]]) {
         if (!w.pickups.some(k => k.side === side)) w.pickups.push({ side, x: gx, y });
       }
@@ -462,7 +468,7 @@
     });
   }
   function stepFlags(w, dt) {
-    const goHome = f => { Object.assign(f, baseOf(f.side), { home: true, by: null, t: 0 }); };
+    const goHome = f => { Object.assign(f, baseOf(w, f.side), { home: true, by: null, t: 0 }); };
     for (const f of w.flags) {
       const p = w.players.find(q => q.id === f.by);
       if (p && standing(p)) { f.x = p.x; f.y = p.y; continue; }
@@ -473,7 +479,7 @@
       if (!standing(p)) continue;
       const own = w.flags[p.side], other = w.flags[1 - p.side];
       for (const f of [own, other]) if (f.by === null && !(f === own && f.home) && dist(f, p) < 42) { f.by = p.id; f.home = false; f.x = p.x; f.y = p.y; emit(w, 'grab', { x: p.x, y: p.y, side: f.side }); }
-      if (dist(p, baseOf(p.side)) > 56) continue;
+      if (dist(p, baseOf(w, p.side)) > 56) continue;
       if (own.by === p.id) { goHome(own); emit(w, 'flagback', { x: own.x, y: own.y, side: own.side }); }
       if (other.by !== p.id) continue;
       if (own.home) { goHome(other); w.points[p.side]++; emit(w, 'capture', { x: p.x, y: p.y, side: p.side }); }
@@ -514,7 +520,7 @@
       p.reviveT = helper ? p.reviveT + dt * (w.mini ? 0.65 : 1) : Math.max(0, p.reviveT - dt);
       if (p.reviveT >= REVIVE_TIME) {
         p.down = false; p.hearts = 1; p.inv = 1.3; p.reviveT = 0;
-        if (w.rule === 'flag') { const o = baseOf(p.side); p.x = o.x + (p.side ? -60 : 60); p.y = o.y + (p.id % 2 ? 70 : -70); p.ammo = p.stats.pocket; } // back to your own base
+        if (w.rule === 'flag') { const o = baseOf(w, p.side); p.x = o.x + (p.side ? -60 : 60); p.y = o.y + (p.id % 2 ? 70 : -70); p.ammo = p.stats.pocket; } // back to your own base
         emit(w, 'revive', { x: p.x, y: p.y });
       }
     }
@@ -536,6 +542,6 @@
     if (!a || !b) w.winner = a ? 0 : b || w.rule === 'waves' ? 1 : -1; // -1: both hit at once, play it again
   }
 
-  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, baseOf, carries, minX, maxX, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
+  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, baseOf, free, carries, minX, maxX, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

@@ -364,21 +364,38 @@ test('capture the flag: grab, drop when hit, carry your own flag home, score onl
   assert.ok(blue.by === null && !blue.home && Math.abs(blue.x - 700) < 20, 'dropped where they fell');
   run(w, {}, 2.2); assert.ok(S.standing(a) && a.x < 300, 'gets up at the own base');
   put(b, blue); S.step(w, {}, DT); assert.equal(blue.by, b.id); assert.ok(!blue.home, 'has to be carried back');
-  put(b, S.baseOf(1)); S.step(w, {}, DT); assert.ok(blue.home && w.points[1] === 0);
-  put(b, red); S.step(w, {}, DT); put(b, { x: 900, y: 200 }); put(a, blue); S.step(w, {}, DT); put(a, S.baseOf(0)); S.step(w, {}, DT);
+  put(b, S.baseOf(w, 1)); S.step(w, {}, DT); assert.ok(blue.home && w.points[1] === 0);
+  put(b, red); S.step(w, {}, DT); put(b, { x: 900, y: 200 }); put(a, blue); S.step(w, {}, DT); put(a, S.baseOf(w, 0)); S.step(w, {}, DT);
   assert.ok(w.points[0] === 0 && blue.by === a.id, 'no point while your own flag is gone');
   b.inv = 0; S.hitPlayer(w, b, ball); S.step(w, {}, DT); put(a, red); S.step(w, {}, DT); assert.equal(red.by, a.id);
-  put(a, S.baseOf(0)); S.step(w, {}, DT); assert.ok(w.points[0] === 1 && red.home && blue.home);
+  put(a, S.baseOf(w, 0)); S.step(w, {}, DT); assert.ok(w.points[0] === 1 && red.home && blue.home);
   w.points[0] = 3; S.step(w, {}, DT); assert.equal(w.winner, 0);
 });
 test('capture the flag: bots really steal flags, on every map, and it fits online', () => {
   let points = 0, big = 0;
-  for (let seed = 1; seed <= 9; seed++) {
-    const w = S.createWorld({ rule: 'flag', seed, map: M.MAPS[seed % 3], players: [0, 1, 0, 1].map(side => V.flagBot({ side })) }), copy = mini('flag', [0, 1, 0, 1].map(side => ({ side })));
+  const all = [...M.FLAG_MAPS, ...M.MAPS];
+  for (let seed = 0; seed < 14; seed++) {
+    const map = all[seed % 7], w = S.createWorld({ rule: 'flag', seed, map, players: [0, 1, 0, 1].map(side => V.flagBot({ side })) }), copy = mini('flag', [0, 1, 0, 1].map(side => ({ side })));
     let t = 0;
     while (w.winner === null && t < 230) { const inp = {}; for (const p of w.players) inp[p.id] = B.think(w, p, DT); S.step(w, inp, DT); t += DT; if (Math.round(t * 60) % 6 === 0) { const m = JSON.parse(JSON.stringify(N.pack(w))); big = Math.max(big, JSON.stringify(m).length); N.unpack(copy, m); assert.equal(copy.players.findIndex(p => p.id === copy.flags[0].by), w.players.findIndex(p => p.id === w.flags[0].by)); } }
     assert.ok(w.winner !== null); points += w.points[0] + w.points[1];
-    if (process.env.SHOW) console.log(seed, w.points, t.toFixed(0), big);
+    if (process.env.SHOW) console.log(map.id, w.points, t.toFixed(0), big);
   }
-  assert.ok(points >= 9 && big < 3300, points + ' ' + big);
+  assert.ok(points >= 14 && big < 3300, points + ' ' + big);
+});
+
+test('flag maps: fair for both sides, room to start and get up, and a way from base to base', () => {
+  assert.ok(M.FLAG_MAPS.length >= 4);
+  for (const map of [...M.FLAG_MAPS, ...M.MAPS]) {
+    const v = S.createWorld({ rule: 'flag', seed: 1, chaos: false, map, players: [0, 1, 0, 1].map(side => ({ side })) });
+    const flip = y => (map.turn ? S.TOP + S.BOTTOM - y : y), [red, blue] = [0, 1].map(side => S.baseOf(v, side));
+    assert.deepEqual(blue, { x: S.W - red.x, y: flip(red.y) });
+    for (let x = 40; x < S.W; x += 26) for (let y = S.TOP; y < S.BOTTOM; y += 27) assert.equal(S.free(v, x, y), S.free(v, S.W - x, flip(y)), `${map.id} ${x},${y}`);
+    for (const p of v.players) assert.ok(S.free(v, p.x, p.y, S.R), map.id + ' start');
+    for (const side of [0, 1]) { const o = S.baseOf(v, side); for (const dy of [-70, 0, 70]) assert.ok(S.free(v, o.x + (dy ? (side ? -60 : 60) : 0), o.y + dy, S.R), map.id + ' base'); }
+    const runner = Object.assign(v.players[0], V.flagBot({ side: 0 }), { id: v.players[0].id, x: v.players[0].x, y: v.players[0].y, stats: v.players[0].stats });
+    v.players = [runner];
+    run(v, {}, 0); for (let t = 0; t < 60 && !v.points[0]; t += DT) S.step(v, { [runner.id]: B.think(v, runner, DT) }, DT);
+    assert.ok(v.points[0] > 0, map.id + ': a lone runner brings the flag home');
+  }
 });

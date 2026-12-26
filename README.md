@@ -23,7 +23,7 @@ Dashing is a belly dive: nothing can hit you in the air, but you need a moment t
 
 Esc or P pauses. Online keeps going while your pause menu is open.
 
-Three maps, each with hideouts. Walls and hideouts lose a bite where a snowball hits; wood and ice last longer than snow.
+Three maps, each with hideouts. Capture the flag has four more of its own (Icy river, Two castles, Far corners, Snow maze). Walls and hideouts lose a bite where a snowball hits; wood and ice last longer than snow.
 
 ## Changing things
 

@@ -17,6 +17,10 @@
     camp: { ground: '#f7f9ff', soft: '#dde3fb', shade: '#b4bdf0', hill: '#ffffff' },
     lake: { ground: '#eaf6ff', soft: '#cbe6f7', shade: '#9cc4e6', hill: '#f8fdff' },
     village: { ground: '#f3e6f6', soft: '#dfcbec', shade: '#b79fd6', hill: '#fdf4fb' }, // sunset
+    river: { ground: '#eef9fb', soft: '#cfe8ee', shade: '#a3cbd8', hill: '#fbffff' },
+    castle: { ground: '#aab6ee', soft: '#97a4e2', shade: '#7480c6', hill: '#b9c4f6' }, // night
+    corners: { ground: '#fff3e2', soft: '#f5dfc6', shade: '#d9b9a0', hill: '#fffaf0' }, // early morning
+    maze: { ground: '#e6f4ea', soft: '#cbe5d5', shade: '#9cc6b2', hill: '#f5fcf6' },
   };
   const STUFF = { // top light, top dark, front, damaged
     snow: ['#ffffff', '#e2e8ff', '#8f9ee0', '#c3cdf5'], ice: ['#d3f3fd', '#a5e3f4', '#4fa9cf', '#7cc8e4'], wood: ['#b87a48', '#96602f', '#5b3524', '#7a4a2a'],
@@ -115,6 +119,14 @@
     rect(c, x - 3, y - 9, 7, 10, INK); rect(c, x - 2, y - 8, 5, 9, '#a81f22'); rect(c, x + 1, y - 4, 1, 1, '#ffd23f');
   }
 
+  function tower(c, x, y) {
+    blob(c, x + 2, y, 13, 2, SHADE);
+    rect(c, x - 9, y - 18, 19, 19, INK); rect(c, x - 11, y - 22, 23, 7, INK);
+    rect(c, x - 8, y - 17, 17, 17, '#7a84b8'); rect(c, x + 3, y - 17, 6, 17, '#59639a'); rect(c, x - 10, y - 21, 21, 5, '#8f99cc');
+    for (let k = -10; k < 11; k += 8) { rect(c, x + k - 1, y - 25, 6, 4, INK); rect(c, x + k, y - 24, 4, 4, '#8f99cc'); rect(c, x + k, y - 24, 4, 1, '#fff'); }
+    rect(c, x - 2, y - 13, 5, 6, INK); rect(c, x - 1, y - 12, 3, 4, '#ffd23f');
+  }
+
   function paintField(w, map) {
     const T = THEMES[map?.id] || THEMES.camp, SOFT = T.soft, SHADE = T.shade;
     bg = layer(); marks = layer(); mg = marks.getContext('2d');
@@ -126,9 +138,11 @@
       blob(c, x, y + 1, r, 2, SOFT); blob(c, x, y, r, 2, T.hill);
     }
     for (let i = 0; i < 130; i++) rect(c, rnd() * LW, 32 + rnd() * 148, 1 + (rnd() < 0.3), 1, rnd() < 0.5 ? SHADE : SOFT);
-    for (const i of w.ice) {
-      const x = i.x / PX, y = i.y / PX, rx = i.rx / PX, ry = i.ry / PX;
-      blob(c, x, y + 1, rx + 1, ry + 1, SHADE); blob(c, x, y, rx, ry, '#6cc4e4'); blob(c, x - 1, y - 1, rx - 2, ry - 2, '#a5e3f4');
+    const ponds = w.ice.map(i => [i.x / PX, i.y / PX, i.rx / PX, i.ry / PX]); // layer by layer, so touching ponds melt together
+    for (const [x, y, rx, ry] of ponds) blob(c, x, y + 1, rx + 1, ry + 1, SHADE);
+    for (const [x, y, rx, ry] of ponds) blob(c, x, y, rx, ry, '#6cc4e4');
+    for (const [x, y, rx, ry] of ponds) blob(c, x - 1, y - 1, rx - 2, ry - 2, '#a5e3f4');
+    for (const [x, y, rx, ry] of ponds) {
       for (const [a, b, n] of [[-0.45, 0.1, 6], [-0.3, 0.3, 4], [0.2, 0.25, 6]]) for (let k = 0; k < n; k++) rect(c, x + a * rx + k, y + b * ry - k, 2, 1, '#fff');
     }
     const m = MID / PX;
@@ -144,6 +158,10 @@
     for (let x = 3; x < LW + 8; x += 21) pine(c, x + rnd() * 7, 20 + rnd() * 1.5, 22 + rnd() * 4);
     if (map?.id === 'camp') { tent(c, 62, 22); fire(c, 88, 23); tent(c, 250, 22); }
     if (map?.id === 'lake') { igloo(c, 70, 22); igloo(c, 236, 22); igloo(c, 274, 21); }
+    if (map?.id === 'river') { tent(c, 40, 22); fire(c, 66, 23); igloo(c, 270, 22); }
+    if (map?.id === 'castle') { tower(c, 24, 23); tower(c, 60, 23); tower(c, 260, 23); tower(c, 296, 23); }
+    if (map?.id === 'corners') { cabin(c, 90, 22, '#a8693c'); cabin(c, 230, 22, '#8f5a2c'); }
+    if (map?.id === 'maze') { igloo(c, 60, 22); fire(c, 88, 23); fire(c, 232, 23); igloo(c, 260, 22); }
     if (map?.id === 'village') { cabin(c, 46, 22, '#a8693c'); cabin(c, 104, 21, '#8f5a2c'); cabin(c, 212, 21, '#8f5a2c'); cabin(c, 272, 22, '#a8693c'); }
   }
 
@@ -153,10 +171,11 @@
   }
   function reset(w, map) { bits = []; floats = []; shake = 0; anim = new Map(); paintField(w, map); }
   // Little picture of a map for the menu.
-  function preview(map) {
-    const w = S.createWorld({ rule: 'duel', chaos: false, map, players: [] }), keep = [bg, marks, mg, g], c = layer();
+  function preview(map, rule = 'duel') {
+    const w = S.createWorld({ rule, chaos: false, map, players: [] }), keep = [bg, marks, mg, g], c = layer();
     paintField(w, map); g = c.getContext('2d'); g.drawImage(bg, 0, 0);
-    w.walls.flatMap(wallRows).sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
+    w.flags.forEach(f => baseAt(w, f.side));
+    [...w.flags.map(f => [f.y, () => flagAt(w, f)]), ...w.walls.flatMap(wallRows)].sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
     [bg, marks, mg, g] = keep;
     return c.toDataURL();
   }
@@ -377,8 +396,8 @@
     blob(g, x, y, q + 1, q + 1, INK); if (going) return blob(g, x, y, q, q, '#fff');
     blob(g, x, y, q, q, cols[0]); blob(g, x, y, r0(q * 0.68), r0(q * 0.68), cols[1]); blob(g, x, y, r0(q * 0.34), r0(q * 0.34), cols[2]);
   }
-  function baseAt(side) {
-    const o = S.baseOf(side), x = r0(o.x / PX), y = r0(o.y / PX) + 4, col = TEAM[side];
+  function baseAt(w, side) {
+    const o = S.baseOf(w, side), x = r0(o.x / PX), y = r0(o.y / PX) + 4, col = TEAM[side];
     blob(g, x, y, 14, 9, col.d); blob(g, x, y, 13, 8, col.c); blob(g, x, y, 11, 6, '#fff'); blob(g, x, y, 9, 5, SOFT);
   }
   function flagAt(w, f) {
@@ -418,7 +437,7 @@
     }
     for (const o of w.pickups) { const x = r0(o.x / PX), y = r0(o.y / PX), b = r0(Math.sin(t * 4)); blob(g, x + 1, y + 7, 7, 2, SHADE); ball(x, y + b, 6); star(x + 6, y - 6 + b); }
     carriers = new Set(w.flags.map(f => f.by).filter(id => id !== null));
-    if (w.flags.length) { baseAt(0); baseAt(1); }
+    if (w.flags.length) { baseAt(w, 0); baseAt(w, 1); }
     const things = [...w.flags.map(f => [(w.players.find(q => q.id === f.by)?.y ?? f.y) - 1, () => flagAt(w, f)]), ...w.targets.map(o => [o.y, () => targetAt(o)]), ...w.snowmen.map(o => [o.y + 30, () => snowman(o)]), ...w.walls.flatMap(wallRows), ...w.piles.map(o => [o.y, () => pileAt(o)]), ...w.players.map(p => [p.down || p.out ? p.y - 20 : p.y, () => person(p, dt)])];
     things.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
 
