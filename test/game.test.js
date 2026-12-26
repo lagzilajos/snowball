@@ -354,3 +354,31 @@ test('mini games with bots end on time and fit in an online message', () => {
     assert.ok(w.winner !== null && big < 3300); assert.deepEqual(copy.points, w.points); assert.ok(w.points[0] + w.points[1] > 0);
   }
 });
+
+test('capture the flag: grab, drop when hit, carry your own flag home, score only with your flag at home', () => {
+  const w = mini('flag', [{ side: 0 }, { side: 1 }]), [a, b] = w.players, [red, blue] = w.flags, put = (p, o) => { p.x = o.x; p.y = o.y; }, ball = { vx: 1, vy: 0 };
+  w.walls = [];
+  run(w, { [a.id]: I({ mx: 1 }) }, 4.2); assert.ok(a.x > S.MID + 100, 'you can cross the middle');
+  put(a, blue); S.step(w, {}, DT); assert.ok(blue.by === a.id && S.carries(w, a));
+  a.x = 700; a.y = 300; S.step(w, {}, DT); S.hitPlayer(w, a, ball); run(w, {}, 0.1);
+  assert.ok(blue.by === null && !blue.home && Math.abs(blue.x - 700) < 20, 'dropped where they fell');
+  run(w, {}, 2.2); assert.ok(S.standing(a) && a.x < 300, 'gets up at the own base');
+  put(b, blue); S.step(w, {}, DT); assert.equal(blue.by, b.id); assert.ok(!blue.home, 'has to be carried back');
+  put(b, S.baseOf(1)); S.step(w, {}, DT); assert.ok(blue.home && w.points[1] === 0);
+  put(b, red); S.step(w, {}, DT); put(b, { x: 900, y: 200 }); put(a, blue); S.step(w, {}, DT); put(a, S.baseOf(0)); S.step(w, {}, DT);
+  assert.ok(w.points[0] === 0 && blue.by === a.id, 'no point while your own flag is gone');
+  b.inv = 0; S.hitPlayer(w, b, ball); S.step(w, {}, DT); put(a, red); S.step(w, {}, DT); assert.equal(red.by, a.id);
+  put(a, S.baseOf(0)); S.step(w, {}, DT); assert.ok(w.points[0] === 1 && red.home && blue.home);
+  w.points[0] = 3; S.step(w, {}, DT); assert.equal(w.winner, 0);
+});
+test('capture the flag: bots really steal flags, on every map, and it fits online', () => {
+  let points = 0, big = 0;
+  for (let seed = 1; seed <= 9; seed++) {
+    const w = S.createWorld({ rule: 'flag', seed, map: M.MAPS[seed % 3], players: [0, 1, 0, 1].map(side => V.flagBot({ side })) }), copy = mini('flag', [0, 1, 0, 1].map(side => ({ side })));
+    let t = 0;
+    while (w.winner === null && t < 230) { const inp = {}; for (const p of w.players) inp[p.id] = B.think(w, p, DT); S.step(w, inp, DT); t += DT; if (Math.round(t * 60) % 6 === 0) { const m = JSON.parse(JSON.stringify(N.pack(w))); big = Math.max(big, JSON.stringify(m).length); N.unpack(copy, m); assert.equal(copy.players.findIndex(p => p.id === copy.flags[0].by), w.players.findIndex(p => p.id === w.flags[0].by)); } }
+    assert.ok(w.winner !== null); points += w.points[0] + w.points[1];
+    if (process.env.SHOW) console.log(seed, w.points, t.toFixed(0), big);
+  }
+  assert.ok(points >= 9 && big < 3300, points + ' ' + big);
+});

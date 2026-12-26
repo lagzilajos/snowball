@@ -16,6 +16,9 @@
   };
   const makeBot = (level, o) => ({ side: 1, kind: 'bot', stats: botStats(level), skill: botSkill(level), ...o });
 
+  // Capture the flag needs runners: they dodge well, but throw less often.
+  const flagBot = o => { const b = makeBot(0.5, o); b.stats.speed = 200; b.skill = { ...b.skill, dodge: 0.7, react: 0.5, pause: 1.9, aimErr: 0.13 }; return b; };
+
   // Waves: 1 bot, 1 stronger bot, then 2, 3, 4, ...
   // Every 5th wave is a boss with a few helpers.
   const BOSSES = [
@@ -86,6 +89,6 @@
     return s;
   }
 
-  const api = { botSkill, botStats, makeBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
+  const api = { botSkill, botStats, makeBot, flagBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Waves = api;
 })(this);

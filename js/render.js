@@ -8,8 +8,11 @@
     { c: '#e63b2e', d: '#a81f22', s: '#ffd23f' },
     { c: '#3568ea', d: '#1c3c9e', s: '#ff9ec4' },
     { c: '#2fa84a', d: '#176130', s: '#d8f26b' }, // your bot buddy: same side as you, but green
+    { c: '#ffd92e', d: '#d97a00', s: '#e63b2e' }, // red with a flag
+    { c: '#b45cf0', d: '#7a2bc4', s: '#6fa0ff' }, // blue with a flag
   ];
-  const team = p => (p.name === 'Buddy' ? 2 : p.side);
+  let carriers = new Set();
+  const team = p => (carriers.has(p.id) ? 3 + p.side : p.name === 'Buddy' ? 2 : p.side);
   const THEMES = {
     camp: { ground: '#f7f9ff', soft: '#dde3fb', shade: '#b4bdf0', hill: '#ffffff' },
     lake: { ground: '#eaf6ff', soft: '#cbe6f7', shade: '#9cc4e6', hill: '#f8fdff' },
@@ -167,7 +170,7 @@
   function mark(x, y, r) {
     for (let i = 0; i < 9; i++) { const a = Math.random() * 7, d = r * Math.random() * 1.6; rect(mg, (x + Math.cos(a) * d) / PX, (y + Math.sin(a) * d * 0.6) / PX, r > 20 ? 3 : 2, 1, i % 2 ? SHADE : SOFT); }
   }
-  const say = (x, y, text, col = '#1c3c9e', wait = 0) => floats.push({ x, y: Math.max(56, y), text, col, t: -wait });
+  const say = (x, y, text, col = '#1c3c9e', wait = 0) => floats.push({ x: Math.max(120, Math.min(W - 120, x)), y: Math.max(56, y), text, col, t: -wait });
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
   function event(e) {
@@ -188,6 +191,11 @@
       case 'jump': say(e.x, e.y - 96, 'Jumped!', '#176130'); break;
       case 'flop': puff(e.x, e.y + 14, 16, 130, SHADE); mark(e.x, e.y + 16, 24); break;
       case 'point': puff(e.x, e.y, e.giant ? 26 : 14, 180, e.giant ? '#ffd23f' : TEAM[e.side ? 1 : 0].c); say(e.x, e.y - 50, e.giant ? '+3' : '+1', TEAM[e.side ? 1 : 0].d); break;
+      case 'grab': puff(e.x, e.y, 14, 150, TEAM[e.side ? 1 : 0].c); say(e.x, e.y - 100, 'Got the flag!', TEAM[e.side ? 1 : 0].d); break;
+      case 'drop': puff(e.x, e.y, 10, 120, TEAM[e.side ? 1 : 0].c); say(e.x, e.y - 110, 'Dropped!', TEAM[e.side ? 1 : 0].d); break;
+      case 'flagback': puff(e.x, e.y, 22, 170, TEAM[e.side ? 1 : 0].c); say(e.x, e.y - 100, 'Flag is back!', TEAM[e.side ? 1 : 0].d); break;
+      case 'needflag': say(e.x, e.y - 100, 'Get your flag first!', TEAM[e.side ? 1 : 0].d); break;
+      case 'capture': puff(e.x, e.y, 50, 260, '#ffd23f'); shake = Math.max(shake, 8); say(e.x, e.y - 100, '+1', TEAM[e.side ? 1 : 0].d); break;
       case 'dent': puff(e.x, e.y - 20, 16, 150, '#fff'); puff(e.x, e.y - 20, 8, 120, SHADE); break;
       case 'crumble': puff(e.x, e.y - 20, 60, 260, SHADE); shake = Math.max(shake, 15); say(e.x, e.y - 100, 'CRASH!', '#a81f22'); break;
       case 'empty': say(e.x, e.y - 72, 'No snow!'); break;
@@ -223,7 +231,7 @@
     g.drawImage(sprite(team(p), side ? 'right' : 'up', p.dashT > 0 ? 1 : 0, helmet, false), -SW / 2, -9);
     g.restore(); g.globalAlpha = 1;
     if (!p.dashT && Math.hypot(p.vx, p.vy) > 60) puff(p.x, p.y + 16, 1, 60, SHADE);
-    if (p.name) label(p.x, p.y - (side ? 54 : 70) - lift * PX, p.name, 20, TEAM[team(p)].d);
+    if (p.name && !carriers.has(p.id)) label(p.x, p.y - (side ? 54 : 70) - lift * PX, p.name, 20, TEAM[team(p)].d);
   }
 
   function person(p, dt) {
@@ -245,14 +253,14 @@
       g.save(); g.translate(x, y - 5); g.rotate(p.side ? Math.PI / 2 : -Math.PI / 2); g.drawImage(sprite(team(p), 'down', 0, false, false), -SW / 2, -SH / 2 | 0); g.restore();
       if (!p.gone) for (let i = 0; i < 3; i++) { const q = t * 4 + i * 2.1; star(r0(x + (p.side ? 7 : -7) + Math.cos(q) * 5), r0(y - 14 + Math.sin(q) * 2)); }
       if (p.down) { rect(g, x - 8, y - 20, 16, 4, INK); rect(g, x - 7, y - 19, 14, 2, '#fff'); rect(g, x - 7, y - 19, 14 * p.reviveT / S.REVIVE_TIME, 2, '#ffb000'); }
-      if (p.name) label(p.x, p.y - 66, p.name, 20, TEAM[team(p)].d);
+      if (p.name && !carriers.has(p.id)) label(p.x, p.y - 66, p.name, 20, TEAM[team(p)].d);
       return;
     }
 
     if (rising) { // on hands and knees: the legs are still tucked under
       g.globalAlpha = p.inv > 0 && Math.sin(t * 38) > 0.2 ? 0.35 : 1;
       g.save(); g.translate(x, y - 14); if (flip) g.scale(-1, 1); g.drawImage(pic, 0, 0, SW, 16, -SW / 2, 0, SW, 16); g.restore(); g.globalAlpha = 1;
-      if (p.name) label(p.x, p.y - 54, p.name, 20, TEAM[team(p)].d);
+      if (p.name && !carriers.has(p.id)) label(p.x, p.y - 54, p.name, 20, TEAM[team(p)].d);
       return;
     }
 
@@ -282,7 +290,7 @@
       rect(g, x - 5, y + 8, 11, 1, SHADE); rect(g, x - 5, y + 8, 11 * ready, 1, ready >= 1 ? '#12805f' : '#5663b0');
     }
     if (p.charging) { rect(g, x - 7, y - 24, 14, 4, INK); rect(g, x - 6, y - 23, Math.max(1, 12 * p.charge), 2, p.charge >= 1 ? '#ff7a1a' : '#ffd23f'); }
-    if (p.name) label(p.x, p.y - (p.charging ? 80 : 66), p.name, 20, TEAM[team(p)].d);
+    if (p.name && !carriers.has(p.id)) label(p.x, p.y - (p.charging ? 80 : 66), p.name, 20, TEAM[team(p)].d);
   }
 
   // Walls are drawn row by row, so you can stand inside a hideout. Each brick is 2x2 art pixels plus some height.
@@ -369,6 +377,19 @@
     blob(g, x, y, q + 1, q + 1, INK); if (going) return blob(g, x, y, q, q, '#fff');
     blob(g, x, y, q, q, cols[0]); blob(g, x, y, r0(q * 0.68), r0(q * 0.68), cols[1]); blob(g, x, y, r0(q * 0.34), r0(q * 0.34), cols[2]);
   }
+  function baseAt(side) {
+    const o = S.baseOf(side), x = r0(o.x / PX), y = r0(o.y / PX) + 4, col = TEAM[side];
+    blob(g, x, y, 14, 9, col.d); blob(g, x, y, 13, 8, col.c); blob(g, x, y, 11, 6, '#fff'); blob(g, x, y, 9, 5, SOFT);
+  }
+  function flagAt(w, f) {
+    const p = w.players.find(q => q.id === f.by), col = TEAM[f.side], dir = f.side ? -1 : 1;
+    const x = r0((p ? p.x : f.x) / PX) - (p ? dir * 5 : 0), y = r0((p ? p.y - 14 : f.y) / PX) + 5, lying = !p && !f.home;
+    if (!p) blob(g, x + 1, y, 5, 2, SHADE);
+    const h = lying ? 17 : 24;
+    rect(g, x - 1, y - h - 1, 3, h + 2, INK); rect(g, x, y - h, 1, h, '#ffd23f');
+    for (let i = 0; i < 13; i++) { const wave = r0(Math.sin(t * 7 - i * 0.55) * 1.3 * Math.min(1, i / 4)), cx = x + dir * (i + 2); rect(g, cx, y - h - 1 + wave, 1, 11, INK); rect(g, cx, y - h + wave, 1, 9, i > 11 ? INK : i % 6 < 3 ? col.c : col.d); }
+    if (lying) { const q = 9 + r0(Math.abs(Math.sin(t * 4)) * 2); for (let i = 0; i < 16; i++) { const v = i / 16 * Math.PI * 2; if (i % 4 < 2) rect(g, x + Math.cos(v) * q, y + Math.sin(v) * q * 0.6, 1, 1, col.c); } }
+  }
   function snowman(o) {
     const x = r0(o.x / PX), y = r0(o.y / PX) + 9, f = o.hp / o.full, team = TEAM[o.side], d = o.side ? -1 : 1;
     blob(g, x + 1, y + 1, 12, 3, SHADE);
@@ -396,7 +417,9 @@
       blob(g, x, y, q * f, q * f * 0.7, '#8f9ad8');
     }
     for (const o of w.pickups) { const x = r0(o.x / PX), y = r0(o.y / PX), b = r0(Math.sin(t * 4)); blob(g, x + 1, y + 7, 7, 2, SHADE); ball(x, y + b, 6); star(x + 6, y - 6 + b); }
-    const things = [...w.targets.map(o => [o.y, () => targetAt(o)]), ...w.snowmen.map(o => [o.y + 30, () => snowman(o)]), ...w.walls.flatMap(wallRows), ...w.piles.map(o => [o.y, () => pileAt(o)]), ...w.players.map(p => [p.down || p.out ? p.y - 20 : p.y, () => person(p, dt)])];
+    carriers = new Set(w.flags.map(f => f.by).filter(id => id !== null));
+    if (w.flags.length) { baseAt(0); baseAt(1); }
+    const things = [...w.flags.map(f => [(w.players.find(q => q.id === f.by)?.y ?? f.y) - 1, () => flagAt(w, f)]), ...w.targets.map(o => [o.y, () => targetAt(o)]), ...w.snowmen.map(o => [o.y + 30, () => snowman(o)]), ...w.walls.flatMap(wallRows), ...w.piles.map(o => [o.y, () => pileAt(o)]), ...w.players.map(p => [p.down || p.out ? p.y - 20 : p.y, () => person(p, dt)])];
     things.sort((a, b) => a[0] - b[0]).forEach(o => o[1]());
 
     for (const b of w.balls) {

@@ -13,7 +13,7 @@
   let game = null, world = null, phase = 'menu', timer = 0, tick = 0, paused = false, muted = false, acc = 0;
   let mapPick = 0; try { mapPick = Math.min(MAPS.length - 1, +localStorage.getItem('snowball-map') || 0); } catch { /* fine */ }
   const BEST = { waves: 'snowball-best', pair: 'snowball-best-pair', 'aim-solo': 'snowball-best-aim' }, best = { waves: 0, pair: 0, 'aim-solo': 0 };
-  const GAMES = { aim: ['Target shoot', 'Hit your colour. Gold is worth 3!'], snowman: ['Snowman smash', 'Break theirs, guard yours'], rush: ['Snow rush', 'Most hits in 60 seconds'] };
+  const GAMES = { aim: ['Target shoot', 'Hit your colour. Gold is worth 3!'], snowman: ['Snowman smash', 'Break theirs, guard yours'], rush: ['Snow rush', 'Most hits in 60 seconds'], flag: ['Capture the flag', 'Steal their flag and bring it home'] };
   for (const k in BEST) try { best[k] = +localStorage.getItem(BEST[k]) || 0; } catch { /* storage can be blocked */ }
   let net = null; // online: { host, code, size, slots, ... }
 
@@ -57,14 +57,15 @@
   function start(mode) {
     window.Sfx.start();
     const [rule, who] = mode.split('-'), mini = net ? net.mini : GAMES[rule] ? rule : null, waves = mode === 'waves' || mode === 'pair';
-    game = { mode, waves, mini, solo: waves || who === 'solo', score: [0, 0], wave: 1, hearts: S.BASE.maxHearts, levels: {}, names: mode === 'coop' ? ['You two', 'Bots'] : who === 'solo' ? ['You', 'Bot'] : ['Red', 'Blue'] };
+    game = { mode, waves, mini, solo: waves || who === 'solo', score: [0, 0], wave: 1, hearts: S.BASE.maxHearts, levels: {}, names: mode === 'coop' ? ['You two', 'Bots'] : mode === 'flag-solo' ? ['Your team', 'Bots'] : who === 'solo' ? ['You', 'Bot'] : ['Red', 'Blue'] };
     newRound();
   }
   function newRound() {
-    const seed = Math.floor(Math.random() * 2 ** 31), buddy = side => V.makeBot(0.45, { side, name: 'Bot' });
+    const seed = Math.floor(Math.random() * 2 ** 31), buddy = side => (game.mini === 'flag' ? V.flagBot({ side, name: 'Bot' }) : V.makeBot(0.45, { side, name: 'Bot' }));
     // Solo moves on to the next map after every boss.
     const map = MAPS[(mapPick + (game.waves ? Math.floor((game.wave - 1) / 5) : 0)) % MAPS.length], opts = { seed, map };
     if (net) Object.assign(opts, { rule: game.mini || (net.size === 1 ? 'duel' : 'team'), players: Array.from({ length: net.size * 2 }, (_, i) => (net.slots[i] ? { side: i % 2, name: i === net.me ? 'You' : 'P' + (i + 1) } : buddy(i % 2))) });
+    else if (game.mini === 'flag') Object.assign(opts, { rule: 'flag', players: game.solo ? [{ side: 0, name: '' }, V.flagBot({ side: 0, name: 'Buddy' }), buddy(1), buddy(1)] : [{ side: 0, name: 'P1' }, buddy(0), { side: 1, name: 'P2' }, buddy(1)] });
     else if (game.mini) Object.assign(opts, { rule: game.mini, players: [{ side: 0, name: game.solo ? '' : 'P1' }, ...(!game.solo ? [{ side: 1, name: 'P2' }] : game.mini === 'aim' ? [] : [V.makeBot(0.5, { side: 1, name: 'Bot' })])] });
     else if (game.waves) {
       const bots = V.waveSpec(game.wave), stats = V.statsFor(S.BASE, game.levels), pals = Array.from({ length: stats.buddies + (game.mode === 'pair') }, () => V.makeBot(0.4 + game.wave * 0.02, { side: 0, name: 'Buddy' }));
@@ -80,6 +81,7 @@
     mouse.left = mouse.right = false;
     show(null); hud(); resize();
   }
+  const wins = side => (['You', 'Bots'].includes(game.names[side]) ? 'win' : 'wins');
   function roundOver() {
     const won = world.winner;
     phase = 'end'; timer = 1.8;
@@ -91,7 +93,7 @@
     if (game.mini) {
       hud();
       const alone = !world.players.some(p => p.side === 1);
-      banner(alone ? "Time's up!" : won < 0 ? "It's a tie!" : `${game.names[won]} ${game.names[won] === 'You' ? 'win' : 'wins'}!`);
+      banner(alone ? "Time's up!" : won < 0 ? "It's a tie!" : `${game.names[won]} ${wins(won)}!`);
       return sfx(game.solo && won ? 'lose' : 'win');
     }
     if (won < 0) return banner('Both hit!', 'Nobody gets a point');
@@ -115,7 +117,7 @@
         if (record) { best[game.mode] = a; try { localStorage.setItem(BEST[game.mode], a); } catch { /* fine */ } }
         return over(`${a} ${a === 1 ? 'point' : 'points'}!`, record ? "That's your new best!" : `Your best is ${best[game.mode]}.`);
       }
-      return over(won < 0 ? "It's a tie!" : `${game.names[won]} ${game.names[won] === 'You' ? 'win' : 'wins'}!`, game.mini === 'snowman' ? `${name}: snowman health ${a} to ${b}.` : `${name}: ${a} to ${b}.`);
+      return over(won < 0 ? "It's a tie!" : `${game.names[won]} ${wins(won)}!`, game.mini === 'snowman' ? `${name}: snowman health ${a} to ${b}.` : `${name}: ${a} to ${b}.`);
     }
     const champ = game.score.findIndex(s => s >= POINTS);
     if (champ < 0) return newRound();
@@ -374,6 +376,7 @@
     for (const e of world.events) {
       window.View.event(e); logEvent(e);
       if (phase !== 'menu') window.Sfx.play(e.type === 'roar' && e.boss === 'yeti' ? 'huss' : e.type);
+      if (e.type === 'capture' && phase === 'play' && world.winner === null) { banner(`${game.names[e.side]} ${game.names[e.side] === 'Bots' ? 'score' : 'scores'}!`); timer = 1.3; }
       if (e.type === 'overtime' && phase === 'play') { banner('Next hit wins!'); timer = 1.6; }
       if (e.type === 'blizzard' && phase === 'play') { banner('Blizzard!', 'The wind is bending your throws'); timer = 1.6; }
     }

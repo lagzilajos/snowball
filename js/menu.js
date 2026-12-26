@@ -4,17 +4,17 @@
     { id: 'single', name: 'Single', figs: '0', kids: [
       { mode: 'waves', name: '1 vs bots', text: 'Waves, bosses, cards', figs: '0-111' },
       { mode: 'pair', name: '2 vs bots', text: 'A bot buddy helps you', figs: '02-111' },
-      { name: 'Mini games', text: '3 quick games', kids: [{ mode: 'aim-solo', name: 'Target shoot', text: 'Beat your best score' }, { mode: 'snowman-solo', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { mode: 'rush-solo', name: 'Snow rush', text: 'Most hits in 60 seconds' }] }] },
+      { name: 'Mini games', text: '4 quick games', kids: [{ mode: 'flag-solo', name: 'Capture the flag', text: '2v2, first to 3 flags' }, { mode: 'aim-solo', name: 'Target shoot', text: 'Beat your best score' }, { mode: 'snowman-solo', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { mode: 'rush-solo', name: 'Snow rush', text: 'Most hits in 60 seconds' }] }] },
     { id: 'multi', name: 'Multi', figs: '0-1', kids: [
       { id: 'local', name: 'Local', text: '2 players, one keyboard', kids: [
         { mode: 'duel', name: '1v1', text: 'One hit wins the round', figs: '0-1' },
         { mode: 'buddies', name: '2v2 rivals', text: 'You each get a bot', figs: '00-11' },
         { mode: 'coop', name: '2v2 together', text: 'Team up against 2 bots', figs: '00-11' },
-        { name: 'Mini games', text: '3 quick games', kids: [{ mode: 'aim-duel', name: 'Target shoot', text: 'Who aims better?' }, { mode: 'snowman-duel', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { mode: 'rush-duel', name: 'Snow rush', text: 'Most hits in 60 seconds' }] }] },
+        { name: 'Mini games', text: '4 quick games', kids: [{ mode: 'flag-duel', name: 'Capture the flag', text: '2v2, first to 3 flags' }, { mode: 'aim-duel', name: 'Target shoot', text: 'Who aims better?' }, { mode: 'snowman-duel', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { mode: 'rush-duel', name: 'Snow rush', text: 'Most hits in 60 seconds' }] }] },
       { id: 'online', name: 'Online', text: 'Play with a code', kids: [
         { host: 1, name: '1v1', text: 'You against a friend', figs: '0-1' },
         { host: 2, name: '2v2', text: 'Up to 4 players', figs: '00-11' },
-        { name: 'Mini games', text: '3 quick games', kids: [{ host: 1, mini: 'aim', name: 'Target shoot', text: 'Who aims better?' }, { host: 1, mini: 'snowman', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { host: 1, mini: 'rush', name: 'Snow rush', text: 'Most hits in 60 seconds' }] },
+        { name: 'Mini games', text: '4 quick games', kids: [{ host: 2, mini: 'flag', name: 'Capture the flag', text: '2v2, first to 3 flags' }, { host: 1, mini: 'aim', name: 'Target shoot', text: 'Who aims better?' }, { host: 1, mini: 'snowman', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { host: 1, mini: 'rush', name: 'Snow rush', text: 'Most hits in 60 seconds' }] },
         { join: true, name: 'Join a friend', text: 'Type their code' }] }] },
   ];
   const $ = id => document.getElementById(id), flat = [];

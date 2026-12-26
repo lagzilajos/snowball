@@ -26,7 +26,7 @@
     o: w.piles.map(o => [o.id, o.side, r0(o.x), r0(o.y), o.n]),
     k: w.pickups.map(o => [o.side, r0(o.x), r0(o.y)]),
     g: [w.wind, r2(w.windT)],
-    n: w.mini ? [r2(w.clock), w.points, w.targets.filter(o => !o.hit).map(o => [o.id, o.side, r0(o.x), r0(o.y), r0(o.r), +o.gold, r2(o.t), o.life]), w.snowmen.map(o => o.hp)] : 0,
+    n: w.mini ? [r2(w.clock), w.points, w.targets.filter(o => !o.hit).map(o => [o.id, o.side, r0(o.x), r0(o.y), r0(o.r), +o.gold, r2(o.t), o.life]), w.snowmen.map(o => o.hp), w.flags.map(f => [r0(f.x), r0(f.y), w.players.findIndex(p => p.id === f.by), +f.home])] : 0,
   });
 
   // Put a message into the local copy of the world. Positions glide there in glide().
@@ -53,6 +53,7 @@
     if (w.mini && m.n) {
       w.clock = num(m.n[0], 0, 999); w.points = [num(m.n[1][0], 0, 999) | 0, num(m.n[1][1], 0, 999) | 0];
       w.targets = m.n[2].slice(0, 8).map(a => ({ id: a[0], side: a[1] ? 1 : 0, x: num(a[2]), y: num(a[3]), r: num(a[4], 5, 60), gold: !!a[5], t: num(a[6], 0, 99), life: num(a[7], 1, 99) }));
+      w.flags.forEach((f, i) => { const a = m.n[4][i]; f.x = num(a[0]); f.y = num(a[1]); f.by = w.players[a[2]]?.id ?? null; f.home = !!a[3]; });
       w.snowmen.forEach((o, i) => { o.hp = num(m.n[3][i], 0, o.full); });
     }
     w.wind = num(m.g[0], -400, 400); w.windT = num(m.g[1], 0, 9);
@@ -66,12 +67,12 @@
       p.tx += p.sx * dt; p.ty += p.sy * dt;
       let pull = 14;
       if (i === mine && input && S.standing(p) && !p.dashT && !p.proneT) {
-        const l = Math.max(1, Math.hypot(input.mx, input.my)), speed = p.stats.speed * (p.action ? 0.4 : p.charging ? 0.75 : 1);
+        const l = Math.max(1, Math.hypot(input.mx, input.my)), speed = p.stats.speed * (p.action ? 0.4 : p.charging ? 0.75 : 1) * (S.carries(w, p) ? 0.88 : 1);
         p.vx = input.mx / l * speed; p.vy = input.my / l * speed;
         p.x += p.vx * dt; p.y += p.vy * dt; pull = 5;
       }
       p.x += (p.tx - p.x) * Math.min(1, pull * dt); p.y += (p.ty - p.y) * Math.min(1, pull * dt);
-      p.x = S.clamp(p.x, p.side ? S.MID + S.GAP : S.EDGE, p.side ? S.W - S.EDGE : S.MID - S.GAP); p.y = S.clamp(p.y, S.TOP, S.BOTTOM);
+      p.x = S.clamp(p.x, S.minX(p.side, w), S.maxX(p.side, w)); p.y = S.clamp(p.y, S.TOP, S.BOTTOM);
     });
     for (const b of w.balls) { b.x += b.vx * dt; b.y += b.vy * dt; b.t = Math.min(b.life, b.t + dt); }
   }

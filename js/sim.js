@@ -7,7 +7,7 @@
   const BRICK = 8, TOUGH = { snow: 1, ice: 2, wood: 3 }; // walls are made of small bricks
 
   // Mini games are played against the clock. Nobody is out for good: you get up again by yourself.
-  const MINI = { aim: 45, snowman: 100, rush: 60 }, OVERTIME = 20, SNOWMAN_HP = 12;
+  const MINI = { aim: 45, snowman: 100, rush: 60, flag: 180 }, OVERTIME = 20, FLAGS_TO_WIN = 3, FLAG_X = 92, FLAG_Y = 390, SNOWMAN_HP = 12;
 
   const BASE = {
     speed: 215, pocket: 3, scoop: 0.6, pileScoop: 0.14, throwSpeed: 1, chargeTime: 0.6, ballR: 8,
@@ -44,15 +44,16 @@
     };
   }
 
-  // rule: 'duel' (one hit), 'team' (knocked down, can be revived), 'waves' (side 0 has hearts), or a mini game: 'aim', 'snowman', 'rush'
+  // rule: 'duel' (one hit), 'team' (knocked down, can be revived), 'waves' (side 0 has hearts), or a mini game: 'aim', 'snowman', 'rush', 'flag'
   function createWorld(o) {
     const w = {
       rule: o.rule, rng: makeRng(o.seed ?? 1), chaos: o.chaos !== false, time: 0, nextId: 1,
       players: [], balls: [], walls: [], piles: [], ice: [], pickups: [], events: [], drops: [], extra: [],
       reserve: (o.reserve || []).slice(), cap: o.cap || 8, winner: null,
       wind: 0, windT: 0, nextWind: 20, nextGiant: 9,
-      mini: o.rule in MINI, clock: MINI[o.rule] || 0, points: [0, 0], late: false, targets: [], specs: [], used: [0, 0], snowmen: [],
+      mini: o.rule in MINI, clock: MINI[o.rule] || 0, points: [0, 0], late: false, targets: [], specs: [], used: [0, 0], snowmen: [], flags: [],
     };
+    if (o.rule === 'flag') w.flags = [0, 1].map(side => ({ side, ...baseOf(side), home: true, by: null, t: 0 }));
     if (o.rule === 'snowman') { w.snowmen = [0, 1].map(side => ({ side, x: side ? W - 105 : 105, y: 390, hp: SNOWMAN_HP, full: SNOWMAN_HP })); w.points = [SNOWMAN_HP, SNOWMAN_HP]; }
     for (const p of o.players) w.players.push(makePlayer(w, p));
     for (const p of w.players) if (p.stats.startPile) w.piles.push({ id: w.nextId++, side: p.side, x: p.x + (p.side ? 50 : -50), y: p.y, n: Math.min(PILE_MAX, p.stats.startPile) });
@@ -93,8 +94,11 @@
   const foes = (w, p) => w.players.filter(q => q.side !== p.side && standing(q));
   const nearestFoe = (w, p) => foes(w, p).sort((a, b) => dist(a, p) - dist(b, p))[0] || null;
   const onIce = (w, p) => w.ice.some(i => ((p.x - i.x) / i.rx) ** 2 + ((p.y - i.y) / i.ry) ** 2 < 1);
-  const minX = side => (side ? MID + GAP : EDGE);
-  const maxX = side => (side ? W - EDGE : MID - GAP);
+  const baseOf = side => ({ x: side ? W - FLAG_X : FLAG_X, y: FLAG_Y });
+  const carries = (w, p) => w.flags.some(f => f.by === p.id);
+  // Everybody stays on their own half, except when there is a flag to steal.
+  const minX = (side, w) => (side && w?.rule !== 'flag' ? MID + GAP : EDGE);
+  const maxX = (side, w) => (side || w?.rule === 'flag' ? W - EDGE : MID - GAP);
   const emit = (w, type, o) => w.events.push({ type, ...o });
 
   function shotFor(p, power) {
@@ -143,10 +147,10 @@
   }
 
   function buildWall(w, p) {
-    const dir = p.side ? -1 : 1;
+    const dir = w.rule === 'flag' ? (Math.cos(p.face) < 0 ? -1 : 1) : p.side ? -1 : 1;
     const mine = w.walls.filter(o => o.owner === p.id);
     if (mine.length >= MAX_WALLS) w.walls.splice(w.walls.indexOf(mine[0]), 1);
-    const wall = makeWall(w, { side: p.side, owner: p.id, mat: 'snow', tough: p.stats.wallHp, shape: Array(10).fill('###'), x: clamp(p.x + dir * 48, minX(p.side) - 6, maxX(p.side) + 6), y: clamp(p.y, TOP + 20, BOTTOM - 20) });
+    const wall = makeWall(w, { side: p.side, owner: p.id, mat: 'snow', tough: p.stats.wallHp, shape: Array(10).fill('###'), x: clamp(p.x + dir * 48, minX(p.side, w) - 6, maxX(p.side, w) + 6), y: clamp(p.y, TOP + 20, BOTTOM - 20) });
     w.walls.push(wall);
     p.wallCd = p.stats.wallCd;
     emit(w, 'wall', { x: wall.x, y: wall.y });
@@ -176,7 +180,7 @@
         p.x += (dx / d) * (R - d); p.y += (dy / d) * (R - d);
       });
     }
-    p.x = clamp(p.x, minX(p.side), maxX(p.side));
+    p.x = clamp(p.x, minX(p.side, w), maxX(p.side, w));
     p.y = clamp(p.y, TOP, BOTTOM);
   }
 
@@ -276,7 +280,7 @@
       const k = Math.min(1, (onIce(w, p) ? 1 : 7) * dt); // belly slide, longer on ice
       p.vx -= p.vx * k; p.vy -= p.vy * k;
     } else {
-      const speed = s.speed * (p.action ? 0.4 : p.charging ? 0.75 : 1);
+      const speed = s.speed * (p.action ? 0.4 : p.charging ? 0.75 : 1) * (carries(w, p) ? 0.88 : 1);
       const k = Math.min(1, (onIce(w, p) ? 1.7 : 15) * dt);
       p.vx += (mx * speed - p.vx) * k; p.vy += (my * speed - p.vy) * k;
     }
@@ -457,16 +461,37 @@
       return o.t < o.life;
     });
   }
+  function stepFlags(w, dt) {
+    const goHome = f => { Object.assign(f, baseOf(f.side), { home: true, by: null, t: 0 }); };
+    for (const f of w.flags) {
+      const p = w.players.find(q => q.id === f.by);
+      if (p && standing(p)) { f.x = p.x; f.y = p.y; continue; }
+      if (f.by !== null) { f.by = null; f.t = 0; emit(w, 'drop', { x: f.x, y: f.y, side: f.side }); }
+      if (!f.home && (f.t += dt) > 20) { goHome(f); emit(w, 'flagback', { x: f.x, y: f.y, side: f.side }); } // nobody came for it
+    }
+    for (const p of w.players) {
+      if (!standing(p)) continue;
+      const own = w.flags[p.side], other = w.flags[1 - p.side];
+      for (const f of [own, other]) if (f.by === null && !(f === own && f.home) && dist(f, p) < 42) { f.by = p.id; f.home = false; f.x = p.x; f.y = p.y; emit(w, 'grab', { x: p.x, y: p.y, side: f.side }); }
+      if (dist(p, baseOf(p.side)) > 56) continue;
+      if (own.by === p.id) { goHome(own); emit(w, 'flagback', { x: own.x, y: own.y, side: own.side }); }
+      if (other.by !== p.id) continue;
+      if (own.home) { goHome(other); w.points[p.side]++; emit(w, 'capture', { x: p.x, y: p.y, side: p.side }); }
+      else if (w.time > (p.toldT || 0)) { p.toldT = w.time + 2.5; emit(w, 'needflag', { x: p.x, y: p.y, side: p.side }); }
+    }
+  }
   function stepMini(w, dt) {
+    if (w.rule === 'flag') stepFlags(w, dt);
     if (w.rule === 'aim') stepTargets(w, dt);
     if (w.rule === 'snowman') w.points = w.snowmen.map(o => o.hp);
     w.clock = Math.max(0, w.clock - dt);
     const [a, b] = w.points, alone = !w.players.some(p => p.side === 1), leader = a === b ? -1 : a > b ? 0 : 1;
     if (w.rule === 'snowman' && (!a || !b)) w.winner = leader;
+    else if (w.rule === 'flag' && Math.max(a, b) >= FLAGS_TO_WIN) w.winner = leader;
     else if (w.clock <= 0) {
       if (alone) w.winner = 0;
       else if (leader >= 0 || (w.late && w.time > w.lateUntil)) w.winner = leader;
-      else if (!w.late) { w.late = true; w.lateUntil = w.time + OVERTIME; emit(w, 'overtime', {}); }
+      else if (!w.late) { w.late = true; w.lateUntil = w.time + OVERTIME * (w.rule === 'flag' ? 2 : 1); emit(w, 'overtime', {}); }
     }
   }
 
@@ -489,6 +514,7 @@
       p.reviveT = helper ? p.reviveT + dt * (w.mini ? 0.65 : 1) : Math.max(0, p.reviveT - dt);
       if (p.reviveT >= REVIVE_TIME) {
         p.down = false; p.hearts = 1; p.inv = 1.3; p.reviveT = 0;
+        if (w.rule === 'flag') { const o = baseOf(p.side); p.x = o.x + (p.side ? -60 : 60); p.y = o.y + (p.id % 2 ? 70 : -70); p.ammo = p.stats.pocket; } // back to your own base
         emit(w, 'revive', { x: p.x, y: p.y });
       }
     }
@@ -510,6 +536,6 @@
     if (!a || !b) w.winner = a ? 0 : b || w.rule === 'waves' ? 1 : -1; // -1: both hit at once, play it again
   }
 
-  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
+  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, baseOf, carries, minX, maxX, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);
