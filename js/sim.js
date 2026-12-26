@@ -518,6 +518,7 @@
       if (w.mapT <= 0) { w.mapT = MAP_TIME; w.mapAt = (w.mapAt + 1) % w.maps.length; swapMap(w, w.maps[w.mapAt]); emit(w, 'newmap', { x: MID, y: 390 }); }
     }
     w.clock = Math.max(0, w.clock - dt);
+    w.extraT = w.late ? Math.max(0, w.lateUntil - w.time) : 0; // what is left of overtime
     const [a, b] = w.points, alone = !w.players.some(p => p.side === 1), leader = a === b ? -1 : a > b ? 0 : 1;
     if (w.rule === 'snowman' && (!a || !b)) w.winner = leader;
     else if (w.rule === 'flag' && Math.max(a, b) >= FLAGS_TO_WIN) w.winner = leader;

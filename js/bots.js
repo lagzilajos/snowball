@@ -24,6 +24,7 @@
   const cellAt = (x, y) => S.clamp(Math.floor((y - S.TOP) / CELL), 0, ROWS - 1) * COLS + S.clamp(Math.floor(x / CELL), 0, COLS - 1);
   function clear(w, a, b) { const n = Math.ceil(S.dist(a, b) / 14); for (let i = 1; i < n; i++) if (!S.free(w, a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, S.R + 1)) return false; return true; }
   function route(w, p, goal) {
+    const left = S.minX(p.side, w) - 4, right = S.maxX(p.side, w) + 4;
     if (clear(w, p, goal)) return goal;
     const from = cellAt(p.x, p.y), to = cellAt(goal.x, goal.y), next = new Int16Array(COLS * ROWS).fill(-1), open = new Map(), queue = [to];
     const ok = i => { if (!open.has(i)) open.set(i, i === from || i === to || S.free(w, cx(i), cy(i), S.R)); return open.get(i); };
@@ -32,7 +33,7 @@
       const i = queue[q], x = i % COLS, y = Math.floor(i / COLS);
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const nx = x + dx, ny = y + dy, j = ny * COLS + nx;
-        if (nx < 1 || ny < 0 || nx >= COLS - 1 || ny >= ROWS || next[j] >= 0 || !ok(j)) continue;
+        if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || cx(j) < left || cx(j) > right || next[j] >= 0 || !ok(j)) continue;
         if (dx && dy && !(ok(y * COLS + nx) && ok(ny * COLS + x))) continue; // no cutting corners
         next[j] = i; queue.push(j);
       }
@@ -56,11 +57,13 @@
     if (own.by === p.id) return base;
     if (other.by === p.id) return own.home ? base : own.by === null ? own : { x: base.x + (p.side ? -70 : 70), y: base.y };
     if (own.by === null && !own.home && closest(own)) return own;
-    if (own.by !== null && b.job === 'guard') return S.dist(own, p) > 170 ? own : null; // chase the thief
-    if (b.job === 'attack' && other.by === null) return Math.abs(other.x - p.x) > 330 ? { x: other.x + (p.side ? 300 : -300), y: b.flank } : other; // sneak in from the side
+    // Come close first, then roam a little. Without the two distances a bot on the edge would change its mind every frame.
+    const near = (at, inner, outer) => { const d = S.dist(at, p); if (d > outer) b.coming = true; else if (d < inner) b.coming = false; return b.coming ? at : null; };
+    if (own.by !== null && b.job === 'guard') return near(own, 110, 190); // chase the thief
+    const far = Math.abs(other.x - p.x); if (far > 430) b.inside = false; else if (far < 330) b.inside = true;
+    if (b.job === 'attack' && other.by === null) return !b.inside ? { x: other.x + (p.side ? 300 : -300), y: b.flank } : other; // sneak in from the side
     const at = b.job === 'attack' ? other : base; // escort, or stand guard
-    if (S.dist(at, p) > 230) return at;
-    return null;
+    return near(at, 130, 250);
   }
 
   function think(w, p, dt) {
@@ -105,7 +108,7 @@
 
     const go = (x, y) => {
       if (b.evadeT > 0 || b.aroundT > 0) return;
-      if (w.flags.length) {
+      {
         b.wayT = (b.wayT || 0) - dt;
         if (b.wayT <= 0 || !b.way || S.dist(b.way, p) < 14 || Math.hypot(b.wayX - x, b.wayY - y) > 60) { b.way = route(w, p, { x, y }); b.wayX = x; b.wayY = y; b.wayT = 0.35; }
         x = b.way.x; y = b.way.y;
@@ -127,6 +130,7 @@
         b.gx = p.side ? S.MID + depth : S.MID - depth;
         if (w.flags.length) b.gx = S.clamp(p.x + (r() - 0.5) * 260, S.EDGE + 40, S.W - S.EDGE - 40);
         b.gy = S.TOP + 30 + r() * (S.BOTTOM - S.TOP - 60);
+        if (!S.free(w, b.gx, b.gy)) { b.gx = p.x; b.gy = p.y; b.goT = 0.1; } // that spot is inside a wall: stand still a moment, then pick another
         const cover = w.walls.filter(o => o.side === p.side && o.left > o.total * 0.4);
         if (cover.length && r() < 0.3) { // duck behind something
           const o = cover[Math.floor(r() * cover.length)];

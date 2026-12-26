@@ -30,9 +30,9 @@
   }
   function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!' || text === 'New map in 3!' || ALL.some(m => m.name === text)); if (text !== $('bannerText').textContent) { $('bannerText').textContent = text; $('bannerText').style.animation = 'none'; void $('bannerText').offsetWidth; $('bannerText').style.animation = ''; } $('bannerSmall').textContent = small; }
   const owned = () => V.CARDS.filter(c => game?.levels[c.id]).map(c => `<span class="own k-${c.kind}" title="${c.name}">${A.card(c.id)}<b>${game.levels[c.id]}</b></span>`).join('');
-  function setHud(left, mid) {
-    if (game.hud === left + mid) return;
-    game.hud = left + mid; $('hudLeft').innerHTML = left; $('hudMid').innerHTML = mid;
+  function setHud(left, mid, board = '') {
+    if (game.hud === left + mid + board) return;
+    game.hud = left + mid + board; $('board').innerHTML = board; $('hudLeft').innerHTML = left; $('hudMid').innerHTML = mid;
   }
   function hud() {
     if (!game) return;
@@ -43,10 +43,11 @@
       setHud(`<span class="hearts" role="img" aria-label="${p.hearts} of ${p.stats.maxHearts} hearts">${hearts}</span>`,
         `<strong class="tag">Wave ${game.wave}</strong>${boss ? `<span class="bossbar" role="img" aria-label="${boss.title}: ${Math.max(0, boss.hearts)} of ${boss.full}"><b>${boss.title}</b><i><i style="width:${Math.max(0, boss.hearts) / boss.full * 100}%"></i></i></span>` : ''}<span class="foes" role="img" aria-label="${left} opponents left">${foes}</span>`);
     } else if (game.mini) {
-      const [a, b] = world.points, secs = Math.ceil(world.clock), alone = !world.players.some(p => p.side === 1);
-      const team = side => [P.face(side), `<b>${game.names[side]}</b>`, `<strong class="points" role="img" aria-label="${world.points[side]} points">${side ? b : a}</strong>`];
-      const clock = `<strong class="tag${secs <= 10 ? ' hurry' : ''}" aria-label="${secs} seconds left">${secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : 'Last hit!'}</strong>`;
-      setHud('', `<span class="team">${team(0).join('')}</span>${clock}${alone ? '' : `<span class="team blue">${team(1).reverse().join('')}</span>`}`);
+      // The score and the clock hang on the field itself; the bar above only says who is who.
+      const secs = Math.ceil(world.late ? world.extraT || 0 : world.clock), alone = !world.players.some(p => p.side === 1);
+      const score = side => `<strong class="points ${side ? 'blue' : 'red'}" role="img" aria-label="${game.names[side]}: ${world.points[side]} points">${world.points[side]}</strong>`;
+      setHud('', `<span class="team">${P.face(0)}<b>${game.names[0]}</b></span>${alone ? '' : `<span class="team blue"><b>${game.names[1]}</b>${P.face(1)}</span>`}`,
+        `${world.late ? '<strong class="tag last">Last hit!</strong>' : ''}<div>${score(0)}<strong class="clock${secs <= 10 ? ' hurry' : ''}" aria-label="${secs} seconds left">${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</strong>${alone ? '' : score(1)}</div>`);
     } else {
       const pips = side => { const n = game.score[side], a = Array.from({ length: POINTS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`); return (side ? a : a.reverse()).join(''); };
       const team = side => [P.face(side), `<b>${game.names[side]}</b>`, `<span class="pips" role="img" aria-label="${game.score[side]} of ${POINTS} points">${pips(side)}</span>`];
@@ -174,7 +175,7 @@
   }
   function toMenu() {
     if (net) { O.leave(); net = null; }
-    phase = 'menu'; game = null; paused = false; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = '';
+    phase = 'menu'; game = null; paused = false; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = $('board').innerHTML = '';
     window.Menu.note(Object.fromEntries(Object.entries(best).filter(e => e[1]).map(([k, n]) => [k, `Best: ${n} ${k === 'aim-solo' ? 'point' : 'wave'}${n === 1 ? '' : 's'}`])));
     demo(); show('menu');
   }
@@ -192,7 +193,7 @@
   }
   const NOPE = { offline: "Online needs the shared Claude page. Open the game's claude.ai link while signed in, and invite your friends to it.", other: "Couldn't connect. Check your internet and try again." };
   const failed = e => { if (!net || e?.message === 'cancelled') return; net = null; O.leave(); lobby('No connection', NOPE[e?.message] || NOPE.other); };
-  function dropped(title, text) { O.leave(); net = null; game = null; paused = false; phase = 'menu'; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = ''; demo(); lobby(title, text); }
+  function dropped(title, text) { O.leave(); net = null; game = null; paused = false; phase = 'menu'; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = $('board').innerHTML = ''; demo(); lobby(title, text); }
 
   async function hostGame(size, mini = null) {
     const me = net = { host: true, size, mini, slots: [], me: 0, code: O.newCode(), memory: {}, log: [], seq: 0, sent: 0 };
@@ -368,6 +369,7 @@
     fit();
     const box = $('stage').getBoundingClientRect(), css = getComputedStyle($('stage')), side = (parseFloat(css.paddingLeft) || 0) + (parseFloat(css.paddingRight) || 0), w = Math.max(1, Math.min(box.width - side, (box.height * S.W) / S.H)), dpr = Math.min(2, devicePixelRatio || 1);
     canvas.style.width = w + 'px'; canvas.style.height = (w * S.H) / S.W + 'px';
+    $('board').style.left = canvas.offsetLeft + w / 2 + 'px'; $('board').style.top = canvas.offsetTop + 'px';
     const px = 320 * Math.max(1, Math.ceil((w * dpr) / 320)); if (canvas.width !== px) { canvas.width = px; canvas.height = Math.round((px * S.H) / S.W); }
   }
   new ResizeObserver(resize).observe($('stage'));

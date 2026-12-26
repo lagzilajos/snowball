@@ -421,3 +421,23 @@ test('always changing: every map comes by in one match, nobody gets stuck, guest
     if (process.env.SHOW) console.log('changing', w.points, t.toFixed(0), seen.size);
   }
 });
+test('bots do not tremble: nobody turns back and forth on the spot, in any mode', () => {
+  const all = [...M.FLAG_MAPS, ...M.MAPS]; let shaky = 0, frames = 0;
+  const watch = (rule, map, seed, players) => {
+    const w = S.createWorld({ rule, seed, map, players }), past = new Map();
+    for (let i = 0; i < 60 * 45 && w.winner === null; i++) {
+      const inp = {}; for (const p of w.players) inp[p.id] = p.kind === 'bot' ? B.think(w, p, DT) : S.IDLE;
+      S.step(w, inp, DT); w.events = [];
+      for (const p of w.players) {
+        const q = inp[p.id], a = past.get(p.id) || []; past.set(p.id, a);
+        if (p.kind !== 'bot' || !S.standing(p) || p.proneT > 0 || p.dashT > 0) { a.length = 0; continue; }
+        a.push([q.mx, q.my, p.x, p.y]); if (a.length > 60) a.shift(); if (a.length < 60) continue;
+        let flips = 0; for (let k = 1; k < 60; k++) if (a[k][0] * a[k - 1][0] + a[k][1] * a[k - 1][1] < -0.2) flips++;
+        frames++; if (flips >= 4 && Math.hypot(a[59][2] - a[0][2], a[59][3] - a[0][3]) < 70) shaky++;
+      }
+    }
+  };
+  for (const map of all) watch('flag', map, 3, [{ side: 0 }, V.flagBot({ side: 0 }), V.flagBot({ side: 1 }), V.flagBot({ side: 1 })]);
+  for (const map of M.MAPS) { watch('team', map, 3, [0, 1, 0, 1].map(side => V.makeBot(0.45, { side }))); watch('waves', map, 3, [{ side: 0, hearts: 3 }, ...V.waveSpec(4)]); }
+  assert.ok(shaky / frames < 0.005, `${shaky} of ${frames}`);
+});
