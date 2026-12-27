@@ -234,7 +234,7 @@
 
   async function copyLink() {
     const url = O.link(net.code), done = () => { $('linkBtn').textContent = 'Copied! Send it to them'; };
-    if (T.active() && navigator.share) return navigator.share({ title: 'Snowball Chaos', url }).catch(() => {});
+    if (T.active() && navigator.share) return navigator.share({ title: 'Snow Attack', url }).catch(() => {});
     try { await navigator.clipboard.writeText(url); return done(); } catch { /* not allowed here: the old way */ }
     const box = document.createElement('textarea'); box.value = url; document.body.append(box); box.select();
     const ok = document.execCommand('copy'); box.remove(); if (ok) done(); else $('linkBtn').textContent = url;

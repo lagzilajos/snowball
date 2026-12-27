@@ -1,4 +1,4 @@
-# Snowball Chaos
+# Snow Attack
 
 A chaotic 2D snowball fight. Open `index.html` in a browser, on a computer, phone or tablet. Nothing to install.
 
