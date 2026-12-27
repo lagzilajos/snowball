@@ -194,3 +194,5 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 @media (max-width: 480px) { #board { padding-top: 3px; gap: 5px; } #board .points { min-width: 28px; padding: 0 4px 3px; font-size: 20px; } .clock { min-width: 46px; padding: 0 5px 3px; font-size: 19px; } .last { padding: 0 8px 3px; font-size: 16px; } }
 #install .box { width: min(560px, 100%); } #install ol { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; text-align: left; font-size: 23px; } #menu .bar button.quiet { white-space: nowrap; }
 @media (max-height: 480px) { #install .box { width: min(640px, 100%); } #install ol { font-size: 20px; gap: 6px; } }
+#fillTip { display: none; } .short.atmenu #fillTip { display: block; position: absolute; z-index: 1; left: 0; top: 10px; width: 176px; margin: 0; padding: 5px 9px 8px; font-size: 18px; line-height: 1.05; text-align: center; color: var(--ink); background: var(--sun); box-shadow: var(--frame); pointer-events: none; }
+.short.atmenu { background: #163866; } .short.atmenu #stage { background: #0f3d37; } /* the empty strip takes the colour of the menu */

@@ -191,7 +191,7 @@
     if (o.seats) $('seats').innerHTML = Array.from({ length: net.size * 2 }, (_, i) => `<span class="seat ${i % 2 ? 'blue' : 'red'} ${net.slots[i] ? 'on' : ''}">${P.face(i % 2)}<b>${net.slots[i] ? (i === net.me ? 'You' : 'Player ' + (i + 1)) : net.size === 1 ? 'Waiting...' : 'Bot'}</b></span>`).join('');
     if (o.ask) $('codeInput').focus(); else if (o.start) $('startBtn').focus();
   }
-  const NOPE = { offline: "Online needs the shared Claude page. Open the game's claude.ai link while signed in, and invite your friends to it.", other: "Couldn't connect. Check your internet and try again. Some school or work networks block online play." };
+  const NOPE = { offline: "Online needs the shared Claude page. Open the game's claude.ai link while signed in, and invite your friends to it.", other: "Couldn't connect. Check your internet and try again. Some school or work networks block online play.", blocked: "The two phones can't reach each other. This happens on mobile data. Get on the same Wi-Fi, or one of you turns on a hotspot and the other joins it. Then try again." };
   const failed = e => { if (!net || e?.message === 'cancelled') return; net = null; O.leave(); lobby('No connection', NOPE[e?.message] || NOPE.other); };
   function dropped(title, text) { O.leave(); net = null; game = null; paused = false; phase = 'menu'; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = $('board').innerHTML = ''; demo(); lobby(title, text); }
 
@@ -428,15 +428,12 @@
   const page = document.documentElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen, fullNow = () => document.fullscreenElement || document.webkitFullscreenElement;
   const canFull = !!goFull && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), asApp = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   const iPhone = /iPhone|iPod/.test(navigator.userAgent) && !window.claude;
-  // Opened from the Home Screen and turned sideways, an iPhone can report a page that is too short and leave a strip empty.
-  // Sideways there is no status bar, so there the page is exactly as tall as the screen's short side.
+  // An iPhone bug: an app opened from the Home Screen while the phone is sideways gets a page that is too short, with an empty strip beside it.
+  // Nothing can be drawn in the strip, but turning the phone upright and back makes the page whole again. So say that.
   if (asApp && /iPhone|iPod/.test(navigator.userAgent)) {
-    const tall = () => {
-      const h = matchMedia('(orientation: landscape)').matches ? Math.max(innerHeight, Math.min(screen.width, screen.height)) + 'px' : '';
-      page.style.height = document.body.style.height = h; scrollTo(0, 0);
-    };
-    for (const t of ['resize', 'orientationchange', 'pageshow']) addEventListener(t, () => { tall(); setTimeout(tall, 350); }); // the right size can come a moment after turning
-    tall();
+    const check = () => document.body.classList.toggle('short', matchMedia('(orientation: landscape)').matches && Math.min(screen.width, screen.height) - innerHeight > 30);
+    for (const t of ['resize', 'orientationchange', 'pageshow']) addEventListener(t, () => { check(); setTimeout(check, 400); }); // the right size can come a moment after turning
+    check();
   }
   $('fullBtn').hidden = asApp || !(canFull || iPhone);
   $('fullBtn').addEventListener('click', async () => {

@@ -4,6 +4,10 @@
 (function (root) {
   const PREFIX = 'snowball-chaos-', SERVER = {}, LOST = 9000, GIVE_UP = 15000, BIGGEST = 12000;
   const KEYS = { host: ['role', 'size', 'mini', 'slots', 's'], guest: ['role', 'i'] }; // all that the other side may write
+  // Phones on mobile data often cannot reach each other directly. Then a relay (TURN server) has to pass the messages on.
+  // PeerJS had a free one but closed it, so put our own here: { urls: ['turns:...'], username: '...', credential: '...' }
+  const RELAYS = [];
+  const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, ...RELAYS] };
   let library = null;
   const load = () => (library ||= new Promise((done, fail) => {
     if (root.Peer) return done();
@@ -16,8 +20,8 @@
   async function join(name, host) {
     await load();
     const id = host ? PREFIX + name : PREFIX + 'guest-' + Array.from({ length: 16 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
-    const peer = new root.Peer(id, { debug: 0, ...SERVER }), links = new Map(), hears = new Set();
-    let mine = {}, open = false, gone = false, timer = 0, retry = 0;
+    const peer = new root.Peer(id, { debug: 0, config: ICE, ...SERVER }), links = new Map(), hears = new Set();
+    let mine = {}, open = false, met = false, gone = false, timer = 0, retry = 0;
     const list = () => [{ peer: id, sameTab: true, presence: mine }, ...[...links.values()].filter(l => l.seen).map(l => ({ peer: l.id, sameTab: false, presence: l.presence }))];
     const fire = () => { if (!gone) for (const h of [...hears]) h.change({ peers: list() }); };
     const say = (link, data) => { try { if (link.conn.open) link.conn.send(data); } catch { /* it is closing */ } };
@@ -48,18 +52,19 @@
 
     try {
       await new Promise((done, fail) => {
-        const slow = setTimeout(() => fail(new Error('other')), GIVE_UP);
+        const slow = setTimeout(() => fail(new Error(met ? 'blocked' : 'other')), GIVE_UP);
         const stop = why => { clearTimeout(slow); fail(new Error(why)); };
         peer.on('error', e => {
-          if (!open) stop(e.type === 'unavailable-id' ? 'taken' : e.type === 'peer-unavailable' ? 'nobody' : 'other');
+          if (!open) stop(e.type === 'unavailable-id' ? 'taken' : e.type === 'peer-unavailable' ? 'nobody' : met ? 'blocked' : 'other');
         });
         // Matches go on without the service; it is only needed again when somebody new wants in.
         peer.on('disconnected', () => { if (open && !gone && host) { clearTimeout(retry); retry = setTimeout(() => { if (!gone && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000); } });
         const ready = () => { if (open) return; clearTimeout(slow); open = true; done(); };
         peer.on('open', () => {
           if (host) return ready();
+          met = true; // the service works; from here on only the way to the host can fail
           const link = add(peer.connect(PREFIX + name, { reliable: true, serialization: 'json' }));
-          link.conn.on('open', ready); link.conn.on('close', () => stop('other'));
+          link.conn.on('open', ready); link.conn.on('close', () => stop('blocked'));
         });
         peer.on('connection', conn => { if (!host || links.size >= 8) return conn.on('open', () => conn.close()); add(conn); });
       });
