@@ -5,8 +5,9 @@
   const PREFIX = 'snowball-chaos-', SERVER = {}, LOST = 9000, GIVE_UP = 15000, BIGGEST = 12000;
   const KEYS = { host: ['role', 'size', 'mini', 'slots', 's'], guest: ['role', 'i'] }; // all that the other side may write
   // Phones on mobile data often cannot reach each other directly. Then a relay (TURN server) has to pass the messages on.
-  // PeerJS had a free one but closed it, so put our own here: { urls: ['turns:...'], username: '...', credential: '...' }
-  const RELAYS = [];
+  // PeerJS had a free one but closed it, so this is our own free one from expressturn.com. Browsers need its name and
+  // password, so they cannot be secret here. They only open the relay, not the account.
+  const RELAYS = [{ urls: ['turn:free.expressturn.com:3478?transport=udp', 'turn:free.expressturn.com:3478?transport=tcp'], username: '000000002113806724', credential: 'r4WRfWsr96YURPf26O85wGzQ2Kw=' }];
   const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, ...RELAYS] };
   let library = null;
   const load = () => (library ||= new Promise((done, fail) => {
