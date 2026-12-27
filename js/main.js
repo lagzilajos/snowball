@@ -23,7 +23,7 @@
   // ---------- screens ----------
   function show(id) {
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
-    document.body.classList.toggle('atmenu', id === 'menu' || (id === 'arenas' && !game));
+    document.body.classList.toggle('atmenu', id === 'menu' || (['arenas', 'lobby'].includes(id) && !game));
     document.body.classList.toggle('mouseaim', !id && !!game && (game.solo || !!net));
     $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over' || id === 'lobby';
     if (id && !T.active()) $(id).querySelector('button')?.focus({ preventScroll: true });
@@ -187,18 +187,21 @@
     show('lobby');
     $('lobbyTitle').textContent = title; $('lobbyText').textContent = text;
     $('codeBox').hidden = !o.code; $('codeBox').textContent = o.code || '';
-    $('joinForm').hidden = !o.ask; $('startBtn').hidden = !o.start; $('seats').hidden = !o.seats;
+    $('joinForm').hidden = !o.ask; $('startBtn').hidden = !o.start; $('linkBtn').hidden = !o.link || !O.link(net.code); $('linkBtn').textContent = 'Copy the link'; $('seats').hidden = !o.seats;
     if (o.seats) $('seats').innerHTML = Array.from({ length: net.size * 2 }, (_, i) => `<span class="seat ${i % 2 ? 'blue' : 'red'} ${net.slots[i] ? 'on' : ''}">${P.face(i % 2)}<b>${net.slots[i] ? (i === net.me ? 'You' : 'Player ' + (i + 1)) : net.size === 1 ? 'Waiting...' : 'Bot'}</b></span>`).join('');
     if (o.ask) $('codeInput').focus(); else if (o.start) $('startBtn').focus();
   }
-  const NOPE = { offline: "Online needs the shared Claude page. Open the game's claude.ai link while signed in, and invite your friends to it.", other: "Couldn't connect. Check your internet and try again." };
+  const NOPE = { offline: "Online needs the shared Claude page. Open the game's claude.ai link while signed in, and invite your friends to it.", other: "Couldn't connect. Check your internet and try again. Some school or work networks block online play." };
   const failed = e => { if (!net || e?.message === 'cancelled') return; net = null; O.leave(); lobby('No connection', NOPE[e?.message] || NOPE.other); };
   function dropped(title, text) { O.leave(); net = null; game = null; paused = false; phase = 'menu'; banner(''); $('hudLeft').innerHTML = $('hudMid').innerHTML = $('board').innerHTML = ''; demo(); lobby(title, text); }
 
   async function hostGame(size, mini = null) {
     const me = net = { host: true, size, mini, slots: [], me: 0, code: O.newCode(), memory: {}, log: [], seq: 0, sent: 0 };
     lobby(title(), 'Connecting...');
-    try { const room = await O.enter(me.code, hostPeers, () => net === me && failed()); if (net !== me) return; me.id = room.peers().find(p => p.sameTab)?.peer; hostPeers(room.peers()); } catch (e) { if (net === me) failed(e); }
+    try {
+      let room = null;
+      for (let n = 0; !room; n++) try { room = await O.enter(me.code, hostPeers, () => net === me && failed(), true); } catch (e) { if (e?.message !== 'taken' || n > 3 || net !== me) throw e; me.code = O.newCode(); } // somebody else has that code
+      if (net !== me) return; me.id = room.peers().find(p => p.sameTab)?.peer; hostPeers(room.peers()); } catch (e) { if (net === me) failed(e); }
   }
   function hostPeers(peers) {
     if (!net?.host) return;
@@ -219,7 +222,7 @@
   }
   function hostLobby() {
     const n = net.slots.filter(Boolean).length;
-    lobby(title(), n < 2 ? 'Tell your friend this code. They pick Online, then Join a friend.' : net.size === 1 ? 'Your friend is here!' : 'Start now, or wait for more friends. Bots fill the empty spots.', { code: net.code, seats: true, start: n > 1 });
+    lobby(title(), n < 2 ? 'Tell your friend this code. They pick Online, then Join a friend.' + (O.link(net.code) ? ' Or send them the link.' : '') : net.size === 1 ? 'Your friend is here!' : 'Start now, or wait for more friends. Bots fill the empty spots.', { code: net.code, seats: true, start: n > 1, link: n < net.size * 2 });
   }
   function hostSend(now) {
     if (!net?.host || !game || now - net.sent < 50) return;
@@ -229,13 +232,22 @@
   const logEvent = e => { if (net?.host && game) net.log.push({ at: performance.now(), data: [++net.seq, e.type, Math.round(e.x || 0), Math.round(e.y || 0), +!!e.giant, e.mat || '', e.side || 0] }); };
   const sfx = name => { window.Sfx.play(name); logEvent({ type: 'sfx-' + name }); };
 
+  async function copyLink() {
+    const url = O.link(net.code), done = () => { $('linkBtn').textContent = 'Copied! Send it to them'; };
+    if (T.active() && navigator.share) return navigator.share({ title: 'Snowball Chaos', url }).catch(() => {});
+    try { await navigator.clipboard.writeText(url); return done(); } catch { /* not allowed here: the old way */ }
+    const box = document.createElement('textarea'); box.value = url; document.body.append(box); box.select();
+    const ok = document.execCommand('copy'); box.remove(); if (ok) done(); else $('linkBtn').textContent = url;
+  }
+  function joinByLink() { const code = O.linked(); if (!code) return; history.replaceState(null, '', location.pathname); if (net || game) toMenu(); joinGame(code); }
+  addEventListener('hashchange', joinByLink);
   function askCode() { net = null; $('codeInput').value = ''; lobby('Join a friend', 'Type the 4 letters your friend sees.', { ask: true }); }
   async function joinGame(text) {
     const code = O.clean(text);
     if (code.length < 4) { $('lobbyText').textContent = 'The code has 4 letters.'; return; }
     const me = net = { host: false, code, size: 1, slots: [], me: -1, dives: 0, seen: 0, heard: performance.now() };
     lobby('Join a friend', 'Connecting...');
-    try { await O.enter(code, guestPeers, () => net === me && failed()); if (net !== me) return; O.tell({ role: 'guest' }); lobby('Join a friend', 'Looking for the game...', { code }); setTimeout(() => { if (net === me && !me.hostId) dropped('No game found', `Nobody is hosting ${code} right now. Check the letters with your friend.`); }, 7000); } catch (e) { if (net === me) failed(e); }
+    try { await O.enter(code, guestPeers, () => net === me && failed()); if (net !== me) return; O.tell({ role: 'guest' }); lobby('Join a friend', 'Looking for the game...', { code }); setTimeout(() => { if (net === me && !me.hostId) dropped('No game found', `Nobody is hosting ${code} right now. Check the letters with your friend.`); }, 7000); } catch (e) { if (net !== me) return; if (e?.message === 'nobody') dropped('No game found', `Nobody is hosting ${code} right now. Check the letters with your friend.`); else failed(e); }
   }
   function guestPeers(peers) {
     if (!net || net.host) return;
@@ -345,6 +357,7 @@
     else if (b.dataset.do === 'noarena') leaveArenas();
     else if (b.dataset.do === 'menu') toMenu();
     else if (b.dataset.do === 'help') show('help');
+    else if (b.id === 'linkBtn' && net?.host) copyLink();
     else if (b.id === 'startBtn' && net?.host && net.slots.filter(Boolean).length > 1) start('net');
     else if (b.id === 'pauseBtn') { setPaused(!paused); }
     else if (b.id === 'soundBtn') { muted = !muted; window.Sfx.start(); window.Sfx.setMuted(muted); b.innerHTML = A.sound(!muted); b.setAttribute('aria-label', muted ? 'Sound is off' : 'Sound is on'); b.setAttribute('aria-pressed', !muted); if (!paused && game) b.blur(); }
@@ -420,5 +433,5 @@
   const go = n => (n.mode ? start(n.mode) : n.host ? hostGame(n.host, n.mini) : askCode());
   window.Menu.init(n => (n.mini === 'flag' || n.mode?.startsWith('flag') ? pickArena(() => go(n)) : go(n)));
   O.open(); // get the connection ready early
-  showMaps(); toMenu(); resize(); requestAnimationFrame(frame);
+  showMaps(); toMenu(); resize(); joinByLink(); requestAnimationFrame(frame);
 })();
