@@ -23,7 +23,7 @@
   // ---------- screens ----------
   function show(id) {
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
-    document.body.classList.toggle('atmenu', id === 'menu' || (['arenas', 'lobby'].includes(id) && !game));
+    document.body.classList.toggle('atmenu', id === 'menu' || (['arenas', 'lobby', 'install'].includes(id) && !game));
     document.body.classList.toggle('mouseaim', !id && !!game && (game.solo || !!net));
     $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over' || id === 'lobby';
     if (id && !T.active()) $(id).querySelector('button')?.focus({ preventScroll: true });
@@ -424,6 +424,19 @@
     window.View.draw(world, paused && !net ? 0 : dt, live ? (T.active() ? T.aimFrom(me, 240) : mouse) : null);
     requestAnimationFrame(frame);
   }
+  // Full screen: a real button where the browser can do it. An iPhone only does it from the Home Screen, so there we explain that.
+  const page = document.documentElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen, fullNow = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const canFull = !!goFull && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), asApp = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  const iPhone = /iPhone|iPod/.test(navigator.userAgent) && !window.claude;
+  $('fullBtn').hidden = asApp || !(canFull || iPhone);
+  $('fullBtn').addEventListener('click', async () => {
+    if (!canFull) return show('install');
+    try {
+      if (fullNow()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else { await goFull.call(page); if (T.active()) await screen.orientation?.lock?.('landscape'); }
+    } catch { /* the browser said no, or cannot turn the screen */ }
+  });
+  for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { $('fullBtn').textContent = fullNow() ? 'Exit full screen' : 'Full screen'; });
   $('soundBtn').innerHTML = A.sound(true); $('pauseBtn').innerHTML = A.pause();
   P.init(canvas);
   $('maps').innerHTML = MAPS.map((m, i) => `<button class="map" data-map="${i}"><img src="${P.preview(m)}" alt=""><b>${m.name}</b></button>`).join('');

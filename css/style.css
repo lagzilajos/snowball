@@ -192,3 +192,5 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 @media (max-width: 860px), (max-height: 480px) { #board { padding-top: 6px; gap: 7px; } #board .points { min-width: 38px; padding: 0 6px 4px; font-size: 27px; } .clock { min-width: 62px; padding: 0 7px 4px; font-size: 25px; } .last { padding: 0 10px 4px; font-size: 21px; } }
 #board:has(.last) ~ #banner.top { padding-top: 106px; }
 @media (max-width: 480px) { #board { padding-top: 3px; gap: 5px; } #board .points { min-width: 28px; padding: 0 4px 3px; font-size: 20px; } .clock { min-width: 46px; padding: 0 5px 3px; font-size: 19px; } .last { padding: 0 8px 3px; font-size: 16px; } }
+#install .box { width: min(560px, 100%); } #install ol { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; text-align: left; font-size: 23px; } #menu .bar button.quiet { white-space: nowrap; }
+@media (max-height: 480px) { #install .box { width: min(640px, 100%); } #install ol { font-size: 20px; gap: 6px; } }

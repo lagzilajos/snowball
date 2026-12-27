@@ -5,6 +5,14 @@
 <title>Snow Attack</title>
 <meta name="claude:search" content="A chaotic 2D pixel art snowball fight game seen from above, on a white snowfield edged with pine trees. Two people play on one keyboard, friends play online with a code, or one person fights waves of bots with three hearts and picks upgrade cards between waves, with a boss every fifth wave. Quick mini games too: capture the flag, target shooting, smashing the other side's snowman and a one minute snow rush. Three maps with breakable hideouts. Scoop snow, dig piles, build ice walls and dive out of the way. Playable on phones with touch controls. Arcade party game, dodgeball in the snow.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d37">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snow Attack">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -28,7 +36,7 @@
   <section class="screen" id="menu">
     <h1>Snow Attack</h1>
     <div id="tree"><svg id="lines" aria-hidden="true"></svg><div id="treeCols"></div></div>
-    <div class="panel bar"><b>Map</b><div id="maps"></div><button data-do="help" class="quiet">Controls</button></div>
+    <div class="panel bar"><b>Map</b><div id="maps"></div><button data-do="help" class="quiet">Controls</button><button id="fullBtn" class="quiet" hidden>Full screen</button></div>
   </section>
   <section class="screen" id="arenas" hidden>
     <h2>Pick a map</h2><div id="arenaRow"></div><button data-do="noarena" class="quiet">Back</button>
@@ -56,6 +64,12 @@
     </div>
     <p>Nothing can hit you in mid-dive. Every 5th wave is a boss. In 2v2, stand next to a knocked-down teammate to pull them up.</p>
     <button data-do="menu">Back</button>
+  </section>
+  <section class="screen" id="install" hidden>
+    <div class="panel box"><h2>Full screen</h2>
+      <p>On an iPhone, put the game on your Home Screen. Opened from there, it fills the whole screen.</p>
+      <ol><li>Open this page in Safari and tap Share, the square with the arrow. It may be inside the ... button.</li><li>Pick Add to Home Screen. You may have to scroll down or tap More.</li><li>If you see Open as Web App, turn it on. Then tap Add.</li></ol>
+      <button data-do="menu">Back</button></div>
   </section>
   <section class="screen" id="lobby" hidden>
     <div class="panel box"><h2 id="lobbyTitle"></h2><div id="codeBox" hidden></div><p id="lobbyText" role="status"></p><div id="seats" hidden></div>
