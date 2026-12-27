@@ -570,6 +570,6 @@
     if (!a || !b) w.winner = a ? 0 : b || w.rule === 'waves' ? 1 : -1; // -1: both hit at once, play it again
   }
 
-  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, MAP_TIME, swapMap, baseOf, free, carries, minX, maxX, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
+  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, MAP_TIME, swapMap, baseOf, free, pushOut, carries, minX, maxX, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

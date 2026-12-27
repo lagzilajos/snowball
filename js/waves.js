@@ -89,6 +89,17 @@
     return s;
   }
 
-  const api = { botSkill, botStats, makeBot, flagBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
+  // Cards in a match between friends. One hit ends the round there, so hearts and the solo helpers are left out.
+  const FRIENDS = CARDS.filter(c => !['health', 'gold'].includes(c.kind));
+  const SAYS = { diveBomb: 'Landing a dive throws snowballs at them', early: 'Start every round with a snow pile' };
+  function drawFriends(levels, rng, n) {
+    const pool = FRIENDS.filter(c => (levels[c.id] || 0) < c.max), out = [];
+    while (pool.length && out.length < n) { const c = pool.splice(Math.floor(rng() * pool.length), 1)[0]; out.push(SAYS[c.id] ? { ...c, text: SAYS[c.id] } : c); }
+    return out;
+  }
+  // Levels that came from someone else: only cards that exist, never above their top level.
+  const cleanLevels = o => Object.fromEntries(FRIENDS.map(c => [c.id, Math.max(0, Math.min(c.max, Math.floor(+o?.[c.id]) || 0))]).filter(a => a[1]));
+
+  const api = { FRIENDS, SAYS, drawFriends, cleanLevels, botSkill, botStats, makeBot, flagBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Waves = api;
 })(this);

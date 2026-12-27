@@ -1,7 +1,7 @@
 // Menus, keyboard and mouse, and the match flow.
 (function () {
   const S = window.Sim, V = window.Waves, B = window.Bots, A = window.Art, P = window.View, MAPS = window.Maps.MAPS, ARENAS = [...window.Maps.FLAG_MAPS, ...MAPS], ALL = [...MAPS, ...window.Maps.FLAG_MAPS], N = window.Net, O = window.Online, T = window.Touch, $ = id => document.getElementById(id);
-  const STEP = 1 / 60, POINTS = 5;
+  const STEP = 1 / 60, GOALS = [3, 5, 7, 10], PICK_TIME = 20;
   const KEYS = [ // physical key positions, so other keyboard layouts work too
     { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', throw: 'KeyF', scoop: 'KeyG', shovel: 'KeyH', dash: 'Space' },
     { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', throw: 'KeyJ', scoop: 'KeyK', shovel: 'KeyL', dash: 'KeyM' },
@@ -16,6 +16,9 @@
   const BEST = { waves: 'snowball-best', pair: 'snowball-best-pair', 'aim-solo': 'snowball-best-aim' }, best = { waves: 0, pair: 0, 'aim-solo': 0 };
   const GAMES = { aim: ['Target shoot', 'Hit your colour. Gold is worth 3!'], snowman: ['Snowman smash', 'Break theirs, guard yours'], rush: ['Snow rush', 'Most hits in 60 seconds'], flag: ['Capture the flag', 'Steal their flag and bring it home'] };
   for (const k in BEST) try { best[k] = +localStorage.getItem(BEST[k]) || 0; } catch { /* storage can be blocked */ }
+  const rules = { goal: 5, cards: false }; // for matches that are played in rounds
+  try { const was = JSON.parse(localStorage.getItem('snowball-rules')) || {}; if (GOALS.includes(was.goal)) rules.goal = was.goal; rules.cards = !!was.cards; } catch { /* fine */ }
+  const inRounds = g => !!g && !g.waves && !g.mini;
   let net = null; // online: { host, code, size, slots, ... }
 
   const LIVE = ['ready', 'play', 'end', 'guest'];
@@ -26,7 +29,7 @@
   function show(id) {
     if (id !== 'lobby') codeBoxOn(false);
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
-    document.body.classList.toggle('atmenu', id === 'menu' || (['arenas', 'lobby', 'install'].includes(id) && !game));
+    document.body.classList.toggle('atmenu', id === 'menu' || (['arenas', 'rules', 'lobby', 'install'].includes(id) && !game));
     document.body.classList.toggle('mouseaim', !id && !!game && (game.solo || !!net));
     $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over' || id === 'lobby';
     if (id && !T.active()) $(id).querySelector('button')?.focus({ preventScroll: true });
@@ -52,8 +55,8 @@
       setHud('', `<span class="team">${P.face(0)}<b>${game.names[0]}</b></span>${alone ? '' : `<span class="team blue"><b>${game.names[1]}</b>${P.face(1)}</span>`}`,
         `${world.late ? '<strong class="tag last">Last hit!</strong>' : ''}<div>${score(0)}<strong class="clock${secs <= 10 ? ' hurry' : ''}" aria-label="${secs} seconds left">${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</strong>${alone ? '' : score(1)}</div>`);
     } else {
-      const pips = side => { const n = game.score[side], a = Array.from({ length: POINTS }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`); return (side ? a : a.reverse()).join(''); };
-      const team = side => [P.face(side), `<b>${game.names[side]}</b>`, `<span class="pips" role="img" aria-label="${game.score[side]} of ${POINTS} points">${pips(side)}</span>`];
+      const pips = side => { const n = game.score[side], a = Array.from({ length: game.goal > 7 ? 0 : game.goal }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`); return (side ? a : a.reverse()).join(''); };
+      const team = side => [P.face(side), `<b>${game.names[side]}</b>`, `<span class="pips" role="img" aria-label="${game.score[side]} of ${game.goal} points">${pips(side)}</span>`];
       setHud('', `<span class="team">${team(0).join('')}</span><strong class="tag">${game.score[0]} : ${game.score[1]}</strong><span class="team blue">${team(1).reverse().join('')}</span>`);
     }
   }
@@ -63,6 +66,8 @@
     window.Sfx.start();
     const [rule, who] = mode.split('-'), mini = net ? net.mini : GAMES[rule] ? rule : null, waves = mode === 'waves' || mode === 'pair';
     game = { mode, waves, mini, solo: waves || who === 'solo', score: [0, 0], wave: 1, hearts: S.BASE.maxHearts, levels: {}, names: mode === 'coop' ? ['You two', 'Bots'] : mode === 'flag-solo' ? ['Your team', 'Bots'] : who === 'solo' ? ['You', 'Bot'] : ['Red', 'Blue'] };
+    if (inRounds(game)) Object.assign(game, { goal: rules.goal, cards: rules.cards, deck: [{}, {}, {}, {}], deal: null });
+    if (net) O.tell({ set: [rules.goal, +rules.cards], lv: [], offer: null });
     newRound();
   }
   let lastArena = null;
@@ -83,6 +88,7 @@
     else Object.assign(opts, { rule: 'team', players: [{ side: 0, name: 'P1' }, { side: 0, name: 'P2' }, buddy(1), buddy(1)] });
     if (game.mini === 'aim') opts.chaos = false;
     if (game.mini === 'flag' && arena === -2) opts.maps = [map, ...ARENAS.filter(m => m !== map).map(m => [Math.random(), m]).sort((a, b) => a[0] - b[0]).map(a => a[1])];
+    if (game.deck) { opts.players.forEach((p, i) => { p.stats = V.statsFor({ ...S.BASE, ...p.stats }, game.deck[i]); }); if (net) game.levels = game.deck[net.me]; }
     world = S.createWorld(opts);
     if (game.mini === 'flag') lastArena = map;
     game.changing = !!opts.maps;
@@ -130,11 +136,11 @@
       }
       return over(won < 0 ? "It's a tie!" : `${game.names[won]} ${wins(won)}!`, game.mini === 'snowman' ? `${name}: snowman health ${a} to ${b}.` : `${name}: ${a} to ${b}.`);
     }
-    const champ = game.score.findIndex(s => s >= POINTS);
-    if (champ < 0) return newRound();
+    const champ = game.score.findIndex(s => s >= game.goal);
+    if (champ < 0) return game.cards ? deal() : newRound();
     over(`${game.names[champ]} ${game.mode === 'coop' ? 'win' : 'wins'} the match!`, `Final score ${game.score[0]} to ${game.score[1]}.`);
   }
-  function over(title, text) { phase = 'over'; $('overTitle').textContent = title; $('overText').textContent = text; $('overOwn').innerHTML = owned(); $('againBtn').hidden = !!net && !net.host; $('arenaBtn').hidden = game.mini !== 'flag' || $('againBtn').hidden; if (net) game.over = [title, text]; show('over'); }
+  function over(title, text) { phase = 'over'; $('overTitle').textContent = title; $('overText').textContent = text; $('overOwn').innerHTML = owned(); $('againBtn').hidden = !!net && !net.host; $('arenaBtn').hidden = game.mini !== 'flag' || $('againBtn').hidden; $('rulesBtn').hidden = !inRounds(game) || $('againBtn').hidden; if (net) game.over = [title, text]; show('over'); }
 
   const KIND = { dash: 'Moving', throw: 'Throwing', snow: 'Snow', health: 'Health', shovel: 'Shovel', gold: 'Gold card' };
   function pickCard() {
@@ -144,8 +150,11 @@
     const n = V.waveCount(game.wave + 1), boss = V.bossFor(game.wave + 1);
     $('cardsTitle').textContent = cards[0].kind === 'gold' ? 'Boss reward!' : 'Pick an upgrade';
     $('cardsText').textContent = boss ? `Next up: wave ${game.wave + 1}, and it's ${boss.title}! You also get a heart back.` : `Next up: wave ${game.wave + 1} with ${n} ${n === 1 ? 'opponent' : 'opponents'}. You also get a heart back.`;
+    showCards(cards, game.levels);
+  }
+  function showCards(cards, levels) {
     $('cardRow').innerHTML = cards.map((c, i) => {
-      const had = game.levels[c.id] || 0, now = V.statsFor(S.BASE, game.levels), then = V.statsFor(S.BASE, { ...game.levels, [c.id]: had + 1 });
+      const had = levels[c.id] || 0, now = V.statsFor(S.BASE, levels), then = V.statsFor(S.BASE, { ...levels, [c.id]: had + 1 });
       const level = Array.from({ length: c.max }, (_, k) => `<i class="${k < had ? 'on' : k === had ? 'new' : ''}"></i>`).join('');
       return `<button class="card k-${c.kind}" data-card="${i}" style="--i:${i}"><span class="kind">${KIND[c.kind]}</span><span class="scene">${A.card(c.id)}</span><b>${c.name}</b><span class="what">${c.text}</span>`
         + `<span class="stat">${c.stat}<em>${c.show(now, S.BASE)} <span aria-label="becomes">&gt;</span> <strong>${c.show(then, S.BASE)}</strong></em></span>`
@@ -159,6 +168,8 @@
     const card = game.offer?.[i];
     if (phase !== 'cards' || !card || performance.now() - game.offerAt < 350) return;
     window.Sfx.play('card');
+    if (net && !net.host) { game.offer = null; O.tell({ pick: [net.dealt, i] }); return waitCards(card); }
+    if (game.deal) return take(game.picker, i);
     game.levels[card.id] = (game.levels[card.id] || 0) + 1;
     nextWave(card);
   }
@@ -168,6 +179,45 @@
     game.wave++; game.offer = null;
     newRound();
   }
+  // Cards after a round between friends: everybody gets three and keeps one. Bots take any.
+  const any = hand => Math.floor(Math.random() * hand.length);
+  function deal() {
+    const hands = world.players.map((p, i) => V.drawFriends(game.deck[i], Math.random, 3));
+    game.deal = { hands, got: hands.map(() => null) }; phase = 'cards'; timer = PICK_TIME; paused = false; T.reset(); held.clear();
+    if (net) net.dealt = (net.dealt || 0) + 1;
+    world.players.forEach((p, i) => { if (p.kind === 'bot' || !hands[i].length) keep(i, any(hands[i])); });
+    passOn();
+  }
+  function keep(i, c) {
+    const d = game.deal, card = d.hands[i][c];
+    d.got[i] = card ? c : -1; if (card) game.deck[i][card.id] = (game.deck[i][card.id] || 0) + 1;
+  }
+  function take(i, c) { if (!game?.deal || game.deal.got[i] !== null || !game.deal.hands[i]?.[c]) return; keep(i, c); passOn(); }
+  function passOn() { // who is next, or on to the next round
+    const d = game.deal, next = net ? (d.got[net.me] === null ? net.me : -1) : d.got.indexOf(null), done = !d.got.includes(null);
+    if (net) O.tell(done ? { lv: game.deck, offer: null } : { offer: [net.dealt, d.hands.map(h => h.map(c => c.id)), d.got] });
+    if (done) { game.deal = game.offer = null; return newRound(); }
+    if (next < 0) return waitCards(d.hands[net.me][d.got[net.me]]);
+    if (game.offer === d.hands[next]) return; // already looking at them
+    game.picker = next; game.offer = d.hands[next];
+    const p = world.players[next];
+    handOut(d.hands[next], game.deck[next], net ? 'Pick a card' : `${game.mode === 'coop' ? p.name : game.names[p.side]}: pick a card`);
+  }
+  function handOut(cards, levels, title) {
+    $('cardsTitle').textContent = title; $('cardsText').textContent = `${game.score[0]} : ${game.score[1]}. First to ${game.goal} wins.${net ? ` You have ${PICK_TIME} seconds.` : ''}`;
+    game.levels = levels; showCards(cards, levels); if (!net) game.levels = {};
+  }
+  function waitCards(card) {
+    $('cardsTitle').textContent = card ? `You got ${card.name}!` : 'Get ready!'; $('cardsText').textContent = 'Waiting for the others to pick...';
+    $('cardRow').innerHTML = ''; $('cardsOwn').innerHTML = owned(); show('cards');
+  }
+  function guestOffer(offer) {
+    if (!game || !Array.isArray(offer) || offer[0] === net.dealt || !Array.isArray(offer[1]?.[net.me])) return;
+    const cards = offer[1][net.me].slice(0, 3).map(id => V.FRIENDS.find(c => c.id === id)).filter(Boolean).map(c => (V.SAYS[c.id] ? { ...c, text: V.SAYS[c.id] } : c));
+    net.dealt = offer[0]; phase = 'cards'; paused = false; T.reset(); held.clear(); banner(''); game.offer = cards;
+    if (cards.length) handOut(cards, game.levels, 'Pick a card'); else waitCards(null);
+  }
+
   function setPaused(on, auto = false) {
     if (!game || !LIVE.includes(phase) || paused === on) return;
     if (on && auto && net) { T.reset(); held.clear(); mouse.left = mouse.right = false; return; } // a friend is waiting: online never pauses by itself
@@ -185,6 +235,7 @@
 
   // ---------- online ----------
   const title = () => `Online ${net.mini ? GAMES[net.mini][0] : `${net.size}v${net.size}`}`;
+  const says = (goal, cards) => (net.mini ? '' : ` First to ${goal}${cards ? ', with a card after every round' : ''}.`);
   const seats = () => net.slots.map(x => x || '');
   function lobby(title, text, o = {}) {
     show('lobby');
@@ -217,20 +268,30 @@
       if (game && phase !== 'over') {
         if (net.size === 1) return dropped('Your friend left', 'The match is over.');
         const p = world.players[i]; Object.assign(p, V.makeBot(0.45, { side: p.side }), { stats: p.stats, name: 'Bot', brain: null }); // a bot takes over
+        if (game.deal) take(i, any(game.deal.hands[i]));
       }
     }
     if (!game || phase === 'over') for (const id of here) if (!net.slots.includes(id)) { let i = 1; while (i < net.size * 2 && net.slots[i]) i++; if (i < net.size * 2) net.slots[i] = id; }
-    net.inputs = Object.fromEntries(peers.map(p => [p.peer, p.presence.i]));
-    if (before !== seats().join() || !net.told) { net.told = true; O.tell({ role: 'host', size: net.size, mini: net.mini, slots: seats() }); if (!game) hostLobby(); }
+    const now = performance.now(); net.inputs ||= {}; net.heardAt ||= {};
+    for (const p of peers) {
+      const i = p.presence.i; if (i !== net.inputs[p.peer]) { net.inputs[p.peer] = i; net.heardAt[p.peer] = now; }
+      const pick = p.presence.pick; if (game?.deal && Array.isArray(pick) && pick[0] === net.dealt && net.slots.indexOf(p.peer) > 0) take(net.slots.indexOf(p.peer), pick[1]);
+    }
+    if (before !== seats().join() || !net.told) { net.told = true; O.tell({ role: 'host', size: net.size, mini: net.mini, set: [rules.goal, +rules.cards], slots: seats() }); if (!game) hostLobby(); }
   }
   function hostLobby() {
     const n = net.slots.filter(Boolean).length;
-    lobby(title(), n < 2 ? 'Tell your friend this code. They pick Online, then Join a friend.' + (O.link(net.code) ? ' Or send them the link.' : '') : net.size === 1 ? 'Your friend is here!' : 'Start now, or wait for more friends. Bots fill the empty spots.', { code: net.code, seats: true, start: n > 1, link: n < net.size * 2 });
+    lobby(title(), (n < 2 ? 'Tell your friend this code. They pick Online, then Join a friend.' + (O.link(net.code) ? ' Or send them the link.' : '') : net.size === 1 ? 'Your friend is here!' : 'Start now, or wait for more friends. Bots fill the empty spots.') + says(rules.goal, rules.cards), { code: net.code, seats: true, start: n > 1, link: n < net.size * 2 });
   }
   function hostSend(now) {
-    if (!net?.host || !game || now - net.sent < 50) return;
+    if (!net?.host || !game || now - net.sent < (O.quick() ? 30 : 50)) return;
     net.sent = now; net.log = net.log.filter(e => now - e.at < 600).slice(-14);
-    O.tell({ s: { ...N.pack(world), rd: game.round, m: ALL.indexOf(game.map), sc: game.score, bn: [$('banner').hidden ? '' : $('bannerText').textContent, $('bannerSmall').textContent], ov: phase === 'over' ? game.over : null, e: net.log.map(e => e.data) } });
+    // Walls are the biggest part and seldom change, so they travel only when they do.
+    const { w: walls, ...rest } = N.pack(world), look = game.round + JSON.stringify(walls);
+    if (look !== net.walls) { net.walls = look; O.tell({ w: [game.round, walls] }); }
+    // `ak`: the moment on each guest's own clock that this picture belongs to.
+    const ak = net.slots.map(id => { const t = net.inputs?.[id]?.[8]; return Number.isFinite(t) ? Math.round(t + Math.max(0, now - net.heardAt[id])) : 0; });
+    O.hurry({ s: { ...rest, ak, rd: game.round, m: ALL.indexOf(game.map), sc: game.score, bn: [$('banner').hidden ? '' : $('bannerText').textContent, $('bannerSmall').textContent], ov: phase === 'over' ? game.over : null, e: net.log.map(e => e.data) } });
   }
   const logEvent = e => { if (net?.host && game) net.log.push({ at: performance.now(), data: [++net.seq, e.type, Math.round(e.x || 0), Math.round(e.y || 0), +!!e.giant, e.mat || '', e.side || 0] }); };
   const sfx = name => { window.Sfx.play(name); logEvent({ type: 'sfx-' + name }); };
@@ -258,23 +319,29 @@
     if (!host) { if (net.hostId) dropped('The host left', 'The match is over.'); return; }
     const say = host.presence;
     net.hostId = host.peer; net.size = say.size === 2 ? 2 : 1; net.mini = Object.hasOwn(GAMES, say.mini) ? say.mini : null;
+    if (Array.isArray(say.set)) { net.goal = Math.max(1, Math.min(20, say.set[0] | 0)); net.cards = !!say.set[1]; if (game) game.goal = net.goal; }
+    if (say.lv !== net.lastLv) { net.lastLv = say.lv; net.levels = Array.isArray(say.lv) ? say.lv.slice(0, 4).map(V.cleanLevels) : []; dress(); }
     if (say.slots !== net.lastSlots && Array.isArray(say.slots)) {
       net.lastSlots = say.slots; net.slots = say.slots.slice(0, 4); net.me = net.slots.indexOf(peers.find(p => p.sameTab)?.peer);
-      if (!game) lobby(title(), net.me < 0 ? 'This game is full or has already started. Wait here for a free spot.' : 'You are in! The host starts the match.', { code: net.code, seats: true });
+      if (!game) lobby(title(), net.me < 0 ? 'This game is full or has already started. Wait here for a free spot.' : 'You are in! The host starts the match.' + says(net.goal, net.cards), { code: net.code, seats: true });
     }
-    if (say.s && say.s !== net.last && net.me >= 0) { net.last = say.s; net.heard = performance.now(); try { guestHear(say.s); } catch { /* skip a broken message */ } }
+    if (say.s && say.s !== net.last && net.me >= 0) { net.last = say.s; net.heard = performance.now(); try { guestHear(say.s, say.w); } catch { /* skip a broken message */ } }
+    if (say.offer !== net.lastOffer) { net.lastOffer = say.offer; guestOffer(say.offer); }
   }
-  function guestHear(m) {
+  // Everybody's cards, so your own moves feel right on your own screen too.
+  function dress() { if (!game || !world || game.mode !== 'net') return; world.players.forEach((p, i) => { p.stats = V.statsFor(S.BASE, net.levels?.[i] || {}); }); game.levels = net.levels?.[net.me] || {}; }
+  function guestHear(m, w) {
     if (!game || game.round !== m.rd) {
       const map = ALL[m.m] || MAPS[0];
-      game = { mode: 'net', waves: false, mini: net.mini, score: [0, 0], levels: {}, names: ['Red', 'Blue'], round: m.rd, map };
+      game = { mode: 'net', waves: false, mini: net.mini, score: [0, 0], levels: {}, names: ['Red', 'Blue'], goal: net.goal || 5, round: m.rd, map };
       world = S.createWorld({ rule: net.mini || (net.size === 1 ? 'duel' : 'team'), chaos: false, map, players: m.p.slice(0, 4).map((a, i) => ({ side: a[0] ? 1 : 0, name: i === net.me ? 'You' : 'P' + (i + 1) })) });
-      P.reset(world, map); phase = 'guest'; paused = false; show(null); resize();
+      dress(); P.reset(world, map); phase = 'guest'; paused = false; show(null); resize();
     }
     if (ALL[m.m] && ALL[m.m] !== game.map) { game.map = ALL[m.m]; S.swapMap(world, game.map); P.repaint(world, game.map); } // the field changed
-    N.unpack(world, m);
+    N.unpack(world, { ...m, w: w?.[0] === m.rd && Array.isArray(w[1]) ? w[1] : null });
+    if (Array.isArray(m.ak)) N.settle(world.players[net.me], m.ak[net.me]);
     world.players.forEach((p, i) => { p.name = i === net.me ? 'You' : p.kind === 'bot' ? 'Bot' : 'P' + (i + 1); });
-    game.score = m.sc.map(n => Math.max(0, Math.min(POINTS, n | 0))).slice(0, 2); hud();
+    game.score = m.sc.map(n => Math.max(0, Math.min(game.goal, n | 0))).slice(0, 2); hud();
     banner(String(m.bn[0]).slice(0, 40), String(m.bn[1]).slice(0, 60));
     for (const [n, type, x, y, giant, mat, side] of m.e) {
       if (n <= net.seen) continue;
@@ -292,9 +359,9 @@
     const input = myInput();
     if (input.dash && !net.dashWas) net.dives++;
     net.dashWas = input.dash;
-    const say = N.packInput(input, net.dives), text = say.join();
-    if (text !== net.saidText || now - net.saidAt > 250) { net.saidText = text; net.saidAt = now; O.tell({ i: say }); }
-    N.glide(world, dt, net.me, input);
+    const say = N.packInput(input, net.dives, now), text = say.slice(0, 8).join();
+    if (text !== net.saidText || now - net.saidAt > (O.quick() ? 30 : 250)) { net.saidText = text; net.saidAt = now; O.hurry({ i: say }); }
+    N.glide(world, dt, net.me, input); N.remember(world.players[net.me], now);
     if (now - net.heard > 2500) banner('Waiting...', 'The host has to keep the game open on screen');
   }
 
@@ -308,6 +375,13 @@
   }
 
   const leaveArenas = () => { chosen = null; if (game) show('over'); else toMenu(); };
+
+  function pickRules(then) { chosen = then; showRules(); show('rules'); }
+  function showRules() {
+    $('goalRow').innerHTML = GOALS.map(n => `<button class="pick" data-goal="${n}" aria-pressed="${n === rules.goal}">${n}</button>`).join('');
+    for (const b of document.querySelectorAll('[data-deal]')) b.setAttribute('aria-pressed', !!+b.dataset.deal === rules.cards);
+  }
+  function setRules(o) { Object.assign(rules, o); try { localStorage.setItem('snowball-rules', JSON.stringify(rules)); } catch { /* fine */ } showRules(); }
 
   // ---------- input ----------
   const myself = () => (net ? world.players[net.me] : world.players.find(p => p.kind === 'human'));
@@ -328,10 +402,10 @@
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.tagName === 'INPUT') { if (e.code === 'Escape') toMenu(); return; }
-    if (e.code === 'Escape' && !$('arenas').hidden) return leaveArenas();
+    if (e.code === 'Escape' && !($('arenas').hidden && $('rules').hidden)) return leaveArenas();
     if (e.code === 'Escape' && phase === 'menu') { if ($('menu').hidden) toMenu(); else window.Menu.back(); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (game && !e.repeat) setPaused(!paused); return; }
-    if (phase === 'cards' && /^(Digit|Numpad)[1-3]$/.test(e.code)) return choose(+e.code.slice(-1) - 1);
+    if (phase === 'cards' && !e.repeat && /^(Digit|Numpad)[1-3]$/.test(e.code)) return choose(+e.code.slice(-1) - 1);
     if (!game || paused || !LIVE.includes(phase)) return; // let menus use the keyboard normally
     if (USED.has(e.code)) { held.add(e.code); e.preventDefault(); }
   });
@@ -357,7 +431,11 @@
     else if (b.dataset.do === 'again') start(game.mode);
     else if (b.dataset.arena) { arena = +b.dataset.arena; const then = chosen; chosen = null; then?.(); }
     else if (b.dataset.do === 'arenas') pickArena(() => start(game.mode));
-    else if (b.dataset.do === 'noarena') leaveArenas();
+    else if (b.dataset.goal) setRules({ goal: +b.dataset.goal });
+    else if (b.dataset.deal) setRules({ cards: !!+b.dataset.deal });
+    else if (b.dataset.do === 'rules') pickRules(() => start(game.mode));
+    else if (b.dataset.do === 'rulesok') { const then = chosen; chosen = null; then?.(); }
+    else if (b.dataset.do === 'noarena' || b.dataset.do === 'norules') leaveArenas();
     else if (b.dataset.do === 'menu') toMenu();
     else if (b.dataset.do === 'help') show('help');
     else if (b.id === 'linkBtn' && net?.host) copyLink();
@@ -404,7 +482,10 @@
       if (timer > 0 && (timer -= dt) <= 0) banner('');
       S.step(world, inputs(), dt); hud();
       if (world.winner !== null) roundOver();
-    } else if (phase === 'end' && (timer -= dt) <= 0) afterRound();
+    } else if (phase === 'end') { if ((timer -= dt) <= 0) afterRound();
+    } else if (phase === 'cards' && net?.host && game.deal && (timer -= dt) <= 0) { // too slow: any card will do
+      game.deal.got.forEach((c, i) => { if (c === null) keep(i, any(game.deal.hands[i])); }); passOn();
+    }
     for (const e of world.events) {
       window.View.event(e); logEvent(e);
       if (phase !== 'menu') window.Sfx.play(e.type === 'roar' && e.boss === 'yeti' ? 'huss' : e.type);
@@ -454,7 +535,7 @@
   for (const b of document.querySelectorAll('[data-pad] i')) b.innerHTML = b.dataset.art === 'ball' ? A.ball() : A.card(b.dataset.art);
   $('joinForm').addEventListener('submit', e => { e.preventDefault(); window.Sfx.start(); joinGame($('codeInput').value); });
   const go = n => (n.mode ? start(n.mode) : n.host ? hostGame(n.host, n.mini) : askCode());
-  window.Menu.init(n => (n.mini === 'flag' || n.mode?.startsWith('flag') ? pickArena(() => go(n)) : go(n)));
+  window.Menu.init(n => (n.mini === 'flag' || n.mode?.startsWith('flag') ? pickArena(() => go(n)) : ['duel', 'buddies', 'coop'].includes(n.mode) || (n.host && !n.mini) ? pickRules(() => go(n)) : go(n)));
   O.open(); // get the connection ready early
   showMaps(); toMenu(); resize(); joinByLink(); requestAnimationFrame(frame);
 })();

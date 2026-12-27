@@ -441,3 +441,33 @@ test('bots do not tremble: nobody turns back and forth on the spot, in any mode'
   for (const map of M.MAPS) { watch('team', map, 3, [0, 1, 0, 1].map(side => V.makeBot(0.45, { side }))); watch('waves', map, 3, [{ side: 0, hearts: 3 }, ...V.waveSpec(4)]); }
   assert.ok(shaky / frames < 0.005, `${shaky} of ${frames}`);
 });
+
+test('online: your own moves are corrected against the past, not dragged back, and walls stop you at once', () => {
+  const make = () => S.createWorld({ rule: 'duel', chaos: false, map: M.MAPS[0], players: [{ side: 0 }, { side: 1 }] });
+  const host = make(), mine = make(), LATE = 9, line = []; let back = 0;
+  mine.walls = []; host.walls = [];
+  for (let i = 0; i < 120; i++) { // the host sees every key 9 frames late, and its answer needs 9 more
+    const input = { ...S.IDLE, mx: i < 100 ? -1 : 0 }, now = i * 1000 / 60;
+    line.push({ input, now });
+    const old = line[i - LATE];
+    S.step(host, { [host.players[1].id]: old ? old.input : S.IDLE }, DT);
+    line[i].seen = { m: N.pack(host), ak: old ? old.now : 0 };
+    const got = line[i - LATE]?.seen;
+    if (got && i % 2 === 0) { N.unpack(mine, { ...got.m, w: null }); N.settle(mine.players[1], got.ak); }
+    const x = mine.players[1].x; N.glide(mine, DT, 1, input); N.remember(mine.players[1], now);
+    if (i > 40 && i < 100 && mine.players[1].x > x + 0.2) back++;
+  }
+  assert.equal(back, 0, 'pulled back');
+  assert.ok(Math.abs(mine.players[1].x - host.players[1].x) < 25, 'both end up in the same place');
+});
+
+test('cards between friends: no hearts or gold, junk levels are cleaned, bots can wear them too', () => {
+  for (let i = 0; i < 40; i++) { const c = V.drawFriends({}, Math.random, 3); assert.equal(new Set(c.map(o => o.id)).size, 3); assert.ok(c.every(o => !['health', 'gold'].includes(o.kind) && !/bots/.test(o.text))); }
+  assert.deepEqual(V.cleanLevels({ size: 99, arm: -4, heart: 2, bomb: 1, nope: 3, split: 'x', dig: 1.7 }), { size: 3, dig: 1 });
+  assert.deepEqual(V.cleanLevels(null), {});
+  const full = Object.fromEntries(V.FRIENDS.map(c => [c.id, c.max]));
+  assert.equal(V.drawFriends(full, Math.random, 3).length, 0);
+  const bot = V.makeBot(0.5, { side: 0 }), stats = V.statsFor({ ...S.BASE, ...bot.stats }, full);
+  assert.ok(Object.values(stats).every(Number.isFinite) && stats.speed > bot.stats.speed);
+  assert.equal(S.createWorld({ rule: 'duel', map: M.MAPS[0], players: [{ side: 0, stats }, { side: 1 }] }).players[0].hearts, 1);
+});

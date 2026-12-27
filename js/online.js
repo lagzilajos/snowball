@@ -20,8 +20,9 @@
   }
   function leave() { ticket++; stop.forEach(f => f()); stop = []; if (room) room.leave().catch(() => {}); room = null; }
   const tell = patch => { room?.presence(patch).catch(() => {}); };
+  const quick = () => !!room?.fast, hurry = patch => (quick() ? room.fast(patch) : tell(patch)); // for what is outdated a moment later
   // On our own site a link can carry the code: ...#BCDF
   const link = code => (root.claude || !/^http/.test(location.protocol) ? '' : location.origin + location.pathname + '#' + code);
   const linked = () => { const code = root.claude ? '' : clean(location.hash); return code.length === 4 && /^#[a-z]{4}$/i.test(location.hash) ? code : ''; };
-  root.Online = { open, link, linked, newCode, clean, enter, leave, tell, peers: () => (room ? room.peers() : []) };
+  root.Online = { open, link, linked, newCode, clean, enter, leave, tell, quick, hurry, peers: () => (room ? room.peers() : []) };
 })(window);

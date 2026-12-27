@@ -41,6 +41,12 @@
   <section class="screen" id="arenas" hidden>
     <h2>Pick a map</h2><div id="arenaRow"></div><button data-do="noarena" class="quiet">Back</button>
   </section>
+  <section class="screen" id="rules" hidden>
+    <div class="panel box"><h2>Match rules</h2>
+      <div class="rule"><p id="goalSays">Points to win</p><div class="picks" id="goalRow" role="group" aria-labelledby="goalSays"></div></div>
+      <div class="rule"><p id="cardsSays">Pick a card after every round</p><div class="picks" role="group" aria-labelledby="cardsSays"><button class="pick" data-deal="0">No cards</button><button class="pick" data-deal="1">Cards</button></div></div>
+      <button data-do="rulesok">Continue</button><button data-do="norules" class="quiet">Back</button></div>
+  </section>
   <section class="screen" id="help" hidden>
     <h2>Controls</h2>
     <div class="panel keys">
@@ -85,7 +91,7 @@
     <div class="panel box"><h2 id="pausedTitle">Paused</h2><div class="owned" id="pausedOwn"></div><button data-do="resume">Keep playing</button><button data-do="again" id="restartBtn" class="quiet">Start over</button><button data-do="menu" class="quiet">Main menu</button></div>
   </section>
   <section class="screen" id="over" hidden>
-    <div class="panel box"><h2 id="overTitle"></h2><p id="overText"></p><div class="owned" id="overOwn"></div><button data-do="again" id="againBtn">Play again</button><button data-do="arenas" id="arenaBtn" class="quiet">Other map</button><button data-do="menu" class="quiet">Main menu</button></div>
+    <div class="panel box"><h2 id="overTitle"></h2><p id="overText"></p><div class="owned" id="overOwn"></div><button data-do="again" id="againBtn">Play again</button><button data-do="arenas" id="arenaBtn" class="quiet">Other map</button><button data-do="rules" id="rulesBtn" class="quiet">Change rules</button><button data-do="menu" class="quiet">Main menu</button></div>
   </section>
 </main>
 <script src="js/sim.js"></script>
