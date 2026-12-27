@@ -428,6 +428,16 @@
   const page = document.documentElement, goFull = page.requestFullscreen || page.webkitRequestFullscreen, fullNow = () => document.fullscreenElement || document.webkitFullscreenElement;
   const canFull = !!goFull && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), asApp = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
   const iPhone = /iPhone|iPod/.test(navigator.userAgent) && !window.claude;
+  // Opened from the Home Screen and turned sideways, an iPhone can report a page that is too short and leave a strip empty.
+  // Sideways there is no status bar, so there the page is exactly as tall as the screen's short side.
+  if (asApp && /iPhone|iPod/.test(navigator.userAgent)) {
+    const tall = () => {
+      const h = matchMedia('(orientation: landscape)').matches ? Math.max(innerHeight, Math.min(screen.width, screen.height)) + 'px' : '';
+      page.style.height = document.body.style.height = h; scrollTo(0, 0);
+    };
+    for (const t of ['resize', 'orientationchange', 'pageshow']) addEventListener(t, () => { tall(); setTimeout(tall, 350); }); // the right size can come a moment after turning
+    tall();
+  }
   $('fullBtn').hidden = asApp || !(canFull || iPhone);
   $('fullBtn').addEventListener('click', async () => {
     if (!canFull) return show('install');
