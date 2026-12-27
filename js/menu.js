@@ -8,12 +8,13 @@
     { id: 'multi', name: 'Multi', figs: '0-1', kids: [
       { id: 'local', name: 'Local', text: '2 players, one keyboard', kids: [
         { mode: 'duel', name: '1v1', text: 'One hit wins the round', figs: '0-1' },
-        { mode: 'buddies', name: '2v2 rivals', text: 'You each get a bot', figs: '00-11' },
-        { mode: 'coop', name: '2v2 together', text: 'Team up against 2 bots', figs: '00-11' },
+        { name: 'Team battle', text: '2v2, 3v3 or 4v4', kids: [{ mode: 'team-2', name: '2v2', text: 'With 2 bots', figs: '00-11' }, { mode: 'team-3', name: '3v3', text: 'With 4 bots', figs: '000-111' }, { mode: 'team-4', name: '4v4', text: 'With 6 bots', figs: '0000-1111' }] },
+        { mode: 'duo', name: 'Waves together', text: 'You two against the bots', figs: '00-111' },
         { name: 'Mini games', text: '4 quick games', kids: [{ mode: 'flag-duel', name: 'Capture the flag', text: '2v2, first to 3 flags' }, { mode: 'aim-duel', name: 'Target shoot', text: 'Who aims better?' }, { mode: 'snowman-duel', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { mode: 'rush-duel', name: 'Snow rush', text: 'Most hits in 60 seconds' }] }] },
       { id: 'online', name: 'Online', text: 'Play with a code', kids: [
         { host: 1, name: '1v1', text: 'You against a friend', figs: '0-1' },
-        { host: 2, name: '2v2', text: 'Up to 4 players', figs: '00-11' },
+        { name: 'Team battle', text: '2v2, 3v3 or 4v4', kids: [{ host: 2, name: '2v2', text: 'Up to 4 players', figs: '00-11' }, { host: 3, name: '3v3', text: 'Up to 6 players', figs: '000-111' }, { host: 4, name: '4v4', text: 'Up to 8 players', figs: '0000-1111' }] },
+        { host: 2, waves: true, name: 'Waves together', text: '2 to 4 friends', figs: '00-111' },
         { name: 'Mini games', text: '4 quick games', kids: [{ host: 2, mini: 'flag', name: 'Capture the flag', text: '2v2, first to 3 flags' }, { host: 1, mini: 'aim', name: 'Target shoot', text: 'Who aims better?' }, { host: 1, mini: 'snowman', name: 'Snowman smash', text: 'Break theirs, guard yours' }, { host: 1, mini: 'rush', name: 'Snow rush', text: 'Most hits in 60 seconds' }] },
         { join: true, name: 'Join a friend', text: 'Type their code' }] }] },
   ];
@@ -21,7 +22,7 @@
   (function walk(list) { for (const n of list) { n.key = flat.push(n) - 1; if (n.kids) walk(n.kids); } })(TREE);
   let drawn = '', path = [], notes = {}, onPick = () => {};
 
-  const figs = s => (s ? `<span class="figs">${[...s].map(f => (f === '-' ? root.Art.ball() : root.View.figure(+f, f === '1' ? 'flip' : ''))).join('')}</span>` : '');
+  const figs = s => (s ? `<span class="figs${s.length > 6 ? ' many' : ''}">${[...s].map(f => (f === '-' ? root.Art.ball() : root.View.figure(+f, f === '1' ? 'flip' : ''))).join('')}</span>` : '');
   const locked = n => n.id === 'local' && !root.Touch.hasKeyboard();
   function node(n) {
     if (locked(n)) return `<button class="node locked" disabled><span class="say"><b>${n.name}</b><small>Needs a keyboard</small></span></button>`;

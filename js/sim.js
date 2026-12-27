@@ -4,7 +4,7 @@
   const TOP = 96, BOTTOM = 690, EDGE = 34, GAP = 30; // GAP: how close you can get to the middle line
   const TAP = 0.22; // shovel held for less than this = wall, longer = pile
   const PILE_MAX = 10, REVIVE_TIME = 1.2, MAX_WALLS = 3;
-  const MAP_TIME = 25; // seconds until the field changes, when it does: all seven maps fit in one match
+  const MAP_TIME = 25; // seconds until the field changes, when it does: 8 maps in one match
   const BRICK = 8, TOUGH = { snow: 1, ice: 2, wood: 3 }; // walls are made of small bricks
 
   // Mini games are played against the clock. Nobody is out for good: you get up again by yourself.
@@ -34,7 +34,8 @@
     const n = w.players.filter(p => p.side === o.side).length, column = Math.floor(n / 4) * 95;
     return {
       id: w.nextId++, side: o.side, kind: o.kind || 'human', name: o.name || '', skill: o.skill || null,
-      stats, hearts: o.hearts || 1, helmet: !!o.helmet,
+      stats, hearts: o.hearts || 1, seat: o.seat ?? o.kind !== 'bot', // a person's place, also when a bot took it over
+      helmet: !!o.helmet,
       boss: o.boss || null, title: o.title || '', moves: o.moves || null, minion: o.minion || null, r: o.boss ? 46 : R, full: o.hearts || 1, cast: null, castT: 0,
       shield: stats.shield, knocks: 0,
       x: o.x ?? (o.side ? W - 220 + column : 220 - column), y: o.y ?? [390, 520, 260, 640][n % 4],
@@ -57,6 +58,7 @@
     if (o.rule === 'flag') w.flags = [0, 1].map(side => ({ side, ...baseOf(w, side), home: true, by: null, t: 0 }));
     if (o.rule === 'snowman') { w.snowmen = [0, 1].map(side => ({ side, x: side ? W - 105 : 105, y: 390, hp: SNOWMAN_HP, full: SNOWMAN_HP })); w.points = [SNOWMAN_HP, SNOWMAN_HP]; }
     for (const p of o.players) w.players.push(makePlayer(w, p));
+    w.coop = o.rule === 'waves' && w.players.filter(p => p.seat && !p.side).length > 1; // friends in the waves can pull each other up
     if (o.rule === 'flag') for (const side of [0, 1]) w.players.filter(p => p.side === side).forEach((p, i) => { const b = baseOf(w, side); p.x = b.x + (side ? -128 : 128); p.y = b.y + (i % 2) * (b.y > 500 ? -130 : 130); });
     for (const p of w.players) if (p.stats.startPile) w.piles.push({ id: w.nextId++, side: p.side, x: p.x + (p.side ? 50 : -50), y: p.y, n: Math.min(PILE_MAX, p.stats.startPile) });
     if (o.map) placeMap(w);
@@ -369,7 +371,7 @@
     p.vx += (b.vx / d) * k; p.vy += (b.vy / d) * k;
     if (p.hearts <= 0) {
       p.hearts = 0; p.proneT = 0; p.shovelT = p.digT = 0; p.action = '';
-      if (w.rule === 'team' || w.mini) { p.down = true; p.reviveT = 0; } else p.out = true;
+      if (w.rule === 'team' || w.mini || (w.coop && p.seat && !p.side)) { p.down = true; p.reviveT = 0; } else p.out = true;
       emit(w, 'knock', { x: p.x, y: p.y, side: p.side, id: p.id, boss: p.boss });
       if (w.rule === 'waves' && p.side === 1) snack(w);
       if (w.rule === 'rush') w.points[1 - p.side]++;
@@ -572,6 +574,6 @@
     if (!a || !b) w.winner = a ? 0 : b || w.rule === 'waves' ? 1 : -1; // -1: both hit at once, play it again
   }
 
-  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, MAP_TIME, swapMap, baseOf, free, pushOut, carries, minX, maxX, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
+  const api = { W, H, MID, R, BRICK, WINDUP, TOP, BOTTOM, EDGE, GAP, BASE, REVIVE_TIME, MINI, SNOWMAN_HP, MAP_TIME, swapMap, makePlayer, baseOf, free, pushOut, carries, minX, maxX, IDLE, clamp, dist, makeRng, createWorld, step, standing, nearestFoe, shotFor, hitPlayer };
   if (typeof module !== 'undefined') module.exports = api; else root.Sim = api;
 })(this);

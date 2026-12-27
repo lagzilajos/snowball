@@ -27,15 +27,16 @@
     { boss: 'king', title: 'The Ice King', moves: ['rain', 'summon', 'fan'] },
   ];
   const bossFor = n => (n % 5 ? null : BOSSES[(n / 5 - 1) % BOSSES.length]);
-  const waveCount = n => (bossFor(n) ? 1 + n / 5 : n <= 2 ? 1 : n - 1);
+  // With friends there are as many bots for each player as there are alone, and bosses are that much tougher.
+  const waveCount = (n, players = 1) => (bossFor(n) ? 1 + n / 5 * players : (n <= 2 ? 1 : n - 1) * players);
   const waveLevel = n => 1 - Math.pow(0.88, n - 1); // always climbs, never quite maxes out
-  function waveSpec(n) {
+  function waveSpec(n, players = 1) {
     const bots = [], boss = bossFor(n);
     if (boss) {
       const round = n / 5;
-      bots.push({ side: 1, kind: 'bot', ...boss, hearts: 4 + round * 4, stats: { speed: 105 + round * 12 }, skill: { pause: Math.max(0.8, 2.4 - round * 0.25) }, minion: makeBot(waveLevel(n) * 0.8), y: 400 });
+      bots.push({ side: 1, kind: 'bot', ...boss, hearts: (4 + round * 4) * players, stats: { speed: 105 + round * 12 }, skill: { pause: Math.max(0.8, 2.4 - round * 0.25) }, minion: makeBot(waveLevel(n) * 0.8), y: 400 });
     }
-    while (bots.length < waveCount(n)) {
+    while (bots.length < waveCount(n, players)) {
       const i = bots.length;
       const helmet = n >= 5 && i % 4 === 0; // helmets take two hits
       bots.push(makeBot(waveLevel(n), { helmet, hearts: helmet ? 2 : 1 }));
@@ -119,13 +120,13 @@
     return out;
   }
   // Levels that came from someone else: only cards that exist, never above their top level.
-  function cleanLevels(o) {
+  function cleanLevels(o, all = false) {
     const out = {}, put = c => { const n = Math.max(0, Math.min(c.max, Math.floor(+o?.[c.id]) || 0)); if (n) out[c.id] = n; };
-    FRIENDS.forEach(put); ready(out).forEach(put);
+    (all ? CARDS : FRIENDS).forEach(put); ready(out).forEach(put);
     return out;
   }
   const friendCard = id => { const c = FRIENDS.find(o => o.id === id) || SUPERS.find(o => o.id === id && o.pair.every(x => FRIENDS.some(f => f.id === x))); return c && SAYS[id] ? { ...c, text: SAYS[id] } : c; };
 
-  const api = { FRIENDS, SAYS, SUPERS, ALL, SLOTS, kinds, topped, superOf, partner, friendCard, drawFriends, cleanLevels, botSkill, botStats, makeBot, flagBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
+  const api = { BOSSES, FRIENDS, SAYS, SUPERS, ALL, SLOTS, kinds, topped, superOf, partner, friendCard, drawFriends, cleanLevels, botSkill, botStats, makeBot, flagBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Waves = api;
 })(this);

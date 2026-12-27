@@ -24,5 +24,5 @@
   // On our own site a link can carry the code: ...#BCDF
   const link = code => (root.claude || !/^http/.test(location.protocol) ? '' : location.origin + location.pathname + '#' + code);
   const linked = () => { const code = root.claude ? '' : clean(location.hash); return code.length === 4 && /^#[a-z]{4}$/i.test(location.hash) ? code : ''; };
-  root.Online = { open, link, linked, newCode, clean, enter, leave, tell, quick, hurry, peers: () => (room ? room.peers() : []) };
+  root.Online = { open, link, linked, newCode, clean, enter, leave, tell, quick, hurry, said: () => room?.peers().find(p => p.sameTab)?.presence || {}, peers: () => (room ? room.peers() : []) };
 })(window);

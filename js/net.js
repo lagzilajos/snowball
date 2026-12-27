@@ -3,7 +3,7 @@
 (function (root) {
   const S = typeof module !== 'undefined' ? require('./sim.js') : root.Sim;
   const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const MATS = ['snow', 'ice', 'wood'], ACTIONS = ['', 'dig', 'scoop'];
+  const MATS = ['snow', 'ice', 'wood'], ACTIONS = ['', 'dig', 'scoop'], BOSSES = ['', 'frosty', 'yeti', 'king'];
   const r0 = Math.round, r2 = v => Math.round(v * 100) / 100;
   const num = (v, lo = -9999, hi = 9999) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0); // messages come from other people: never trust them
 
@@ -19,18 +19,30 @@
     return out.slice(0, n);
   }
 
-  const pack = w => ({
-    p: w.players.map(p => [p.side, r0(p.x), r0(p.y), r0(p.vx), r0(p.vy), r2(p.face), p.ammo, +p.giant, +p.charging, r2(p.charge), ACTIONS.indexOf(p.action), r2(p.dashT), r2(p.proneT), r2(p.dashCd), r2(p.inv), r2(p.dx), r2(p.dy), +p.down, +p.out, r2(p.reviveT), +(p.kind === 'human')]),
-    b: w.balls.slice(0, 24).map(b => [b.id, r0(b.x), r0(b.y), r0(b.vx), r0(b.vy), r0(b.r), +b.giant, r2(b.t), r2(b.life), b.side]),
+  const pack = (w, balls = 24) => ({
+    p: w.players.map(p => [p.side, r0(p.x), r0(p.y), r0(p.vx), r0(p.vy), r2(p.face), p.ammo, +p.giant, +p.charging, r2(p.charge), ACTIONS.indexOf(p.action), r2(p.dashT), r2(p.proneT), r2(p.dashCd), r2(p.inv), r2(p.dx), r2(p.dy), +p.down, +p.out, r2(p.reviveT), +(p.kind === 'human'),
+      ...(w.rule === 'waves' ? [p.id, p.hearts, p.full, BOSSES.indexOf(p.boss || ''), +p.helmet, p.shield, p.cast ? r2(p.castT) : 0] : [])]),
+    b: w.balls.slice(0, balls).map(b => [b.id, r0(b.x), r0(b.y), r0(b.vx), r0(b.vy), r0(b.r), +b.giant, r2(b.t), r2(b.life), b.side]),
     w: w.walls.map(o => [o.id, o.side, r0(o.x), r0(o.y), MATS.indexOf(o.mat), o.tough, o.cols, o.rows, packBricks(o.bricks)]),
     o: w.piles.map(o => [o.id, o.side, r0(o.x), r0(o.y), o.n]),
     k: w.pickups.map(o => [o.side, r0(o.x), r0(o.y)]),
     g: [w.wind, r2(w.windT)],
+    ...(w.rule === 'waves' ? { d: w.drops.slice(0, 16).map(d => [r0(d.x), r0(d.y), d.r, r2(d.t), r2(d.full), d.side]), q: w.reserve.length } : {}),
     n: w.mini ? [r2(w.clock), w.points, w.targets.filter(o => !o.hit).map(o => [o.id, o.side, r0(o.x), r0(o.y), r0(o.r), +o.gold, r2(o.t), o.life]), w.snowmen.map(o => o.hp), w.flags.map(f => [r0(f.x), r0(f.y), w.players.findIndex(p => p.id === f.by), +f.home]), +w.late, r2(w.extraT || 0)] : 0,
   });
 
   // Put a message into the local copy of the world. Positions glide there in glide().
   function unpack(w, m) {
+    if (w.rule === 'waves') { // bots come and go, so everybody is known by their number
+      const known = new Map(w.players.map(p => [p.id, p]));
+      w.players = m.p.slice(0, 32).map(a => {
+        const id = num(a[21], 0, 1e9), boss = BOSSES[a[24]] || null, p = known.get(id) || Object.assign(S.makePlayer(w, { side: a[0] ? 1 : 0, boss, hearts: 1 }), { id });
+        p.hearts = num(a[22], 0, 999); p.full = num(a[23], 1, 999); p.helmet = !!a[25]; p.shield = num(a[26], 0, 9); p.castT = num(a[27], 0, 9); p.cast = p.castT > 0 ? 'move' : null;
+        return p;
+      });
+      w.drops = (Array.isArray(m.d) ? m.d : []).slice(0, 16).map(a => ({ x: num(a[0]), y: num(a[1]), r: num(a[2], 1, 90), t: num(a[3], 0, 9), full: num(a[4], 0.1, 9), side: a[5] ? 1 : 0 }));
+      w.reserve = Array(num(m.q, 0, 200) | 0).fill(null);
+    }
     m.p.slice(0, w.players.length).forEach((a, i) => {
       const p = w.players[i], first = p.tx === undefined;
       p.tx = num(a[1]); p.ty = num(a[2]); p.sx = num(a[3]); p.sy = num(a[4]);
@@ -64,6 +76,7 @@
     w.players.forEach((p, i) => {
       if (p.tx === undefined) return;
       for (const k of ['dashT', 'proneT', 'dashCd', 'inv']) p[k] = Math.max(0, p[k] - dt);
+      if (p.out) p.gone = (p.gone || 0) + dt; if (p.cast) p.castT = Math.max(0.01, p.castT - dt);
       p.tx += p.sx * dt; p.ty += p.sy * dt;
       let pull = 14;
       if (i === mine && input && S.standing(p) && !p.dashT && !p.proneT) {
@@ -78,6 +91,7 @@
       p.x += (p.tx - p.x) * Math.min(1, pull * dt); p.y += (p.ty - p.y) * Math.min(1, pull * dt);
       p.x = S.clamp(p.x, S.minX(p.side, w), S.maxX(p.side, w)); p.y = S.clamp(p.y, S.TOP, S.BOTTOM);
     });
+    for (const d of w.drops) d.t = Math.max(0, d.t - dt);
     for (const b of w.balls) { b.x += b.vx * dt; b.y += b.vy * dt; b.t = Math.min(b.life, b.t + dt); }
   }
 

@@ -2,8 +2,8 @@
 // A free public service (PeerJS) only introduces them. Offers the same "room" as the claude.ai page:
 // everyone has a small notice board (presence) that the others in the room can read.
 (function (root) {
-  const PREFIX = 'snow-attack-2-', SERVER = {}, LOST = 9000, GIVE_UP = 15000, BIGGEST = 12000;
-  const KEYS = { host: ['role', 'size', 'mini', 'slots', 's', 'w', 'set', 'lv', 'offer'], guest: ['role', 'i', 'pick'] }; // all that the other side may write
+  const PREFIX = 'snow-attack-3-', SERVER = {}, LOST = 9000, GIVE_UP = 15000, BIGGEST = 12000;
+  const KEYS = { host: ['role', 'size', 'mini', 'waves', 'slots', 's', 'w', 'set', 'lv', 'offer'], guest: ['role', 'i', 'pick'] }; // all that the other side may write
   // Phones on mobile data often cannot reach each other directly. Then a relay (TURN server) has to pass the messages on.
   // PeerJS had a free one but closed it, so this is our own free one from expressturn.com. Browsers need its name and
   // password, so they cannot be secret here. They only open the relay, not the account.

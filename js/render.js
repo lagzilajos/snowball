@@ -20,6 +20,10 @@
     river: { ground: '#eef9fb', soft: '#cfe8ee', shade: '#a3cbd8', hill: '#fbffff' },
     castle: { ground: '#aab6ee', soft: '#97a4e2', shade: '#7480c6', hill: '#b9c4f6' }, // night
     corners: { ground: '#fff3e2', soft: '#f5dfc6', shade: '#d9b9a0', hill: '#fffaf0' }, // early morning
+    cave: { ground: '#c4e6e2', soft: '#a9d5d2', shade: '#76adb2', hill: '#d6f1ed' },
+    farm: { ground: '#fbf2da', soft: '#f0e0b9', shade: '#d3ba8a', hill: '#fffaec' },
+    peak: { ground: '#dde8ff', soft: '#c0d1fa', shade: '#8ea5e0', hill: '#f6f9ff' },
+    fair: { ground: '#d8bce8', soft: '#c6a5da', shade: '#9876b6', hill: '#e5cef1' }, // evening
     maze: { ground: '#e6f4ea', soft: '#cbe5d5', shade: '#9cc6b2', hill: '#f5fcf6' },
   };
   const STUFF = { // top light, top dark, front, damaged
@@ -127,6 +131,20 @@
     rect(c, x - 2, y - 13, 5, 6, INK); rect(c, x - 1, y - 12, 3, 4, '#ffd23f');
   }
 
+  function crystal(c, x, y, h, col, dark) {
+    blob(c, x + 2, y, 8, 2, SHADE);
+    for (const [dx, k] of [[-5, 0.6], [5, 0.75], [0, 1]]) for (let j = 0, n = r0(h * k); j < n; j++) { const q = Math.min(3, Math.floor((n - j) / 2)); rect(c, x + dx - q - 1, y - j, q * 2 + 3, 1, INK); rect(c, x + dx - q, y - j, q * 2 + 1, 1, col); rect(c, x + dx + 1, y - j, q, 1, dark); if (q) rect(c, x + dx - q, y - j, 1, 1, '#fff'); }
+  }
+  function mountain(c, x, y, h) {
+    for (let j = 0; j < h; j++) { const q = h - j; rect(c, x - q - 1, y - j, q * 2 + 3, 1, INK); rect(c, x - q, y - j, q * 2 + 1, 1, j > h * 0.55 + ((j * 7) % 3) ? '#fff' : '#7f8fca'); rect(c, x + 1, y - j, q, 1, j > h * 0.6 ? '#cbd6fa' : '#5f6eae'); }
+  }
+  function hay(c, x, y) { blob(c, x + 1, y, 9, 2, SHADE); for (let j = 0; j < 9; j++) { const q = r0(8 * Math.sqrt(1 - (j / 9) ** 2)); rect(c, x - q - 1, y - j, q * 2 + 3, 1, INK); rect(c, x - q, y - j, q * 2 + 1, 1, j > 5 ? '#fff' : j % 2 ? '#f0c04a' : '#d79a2c'); } }
+  function stall(c, x, y, col) {
+    blob(c, x + 2, y, 16, 2, SHADE); rect(c, x - 13, y - 17, 27, 18, INK); rect(c, x - 12, y - 12, 25, 6, '#ffd98a'); rect(c, x - 12, y - 6, 25, 6, '#8f5a2c');
+    for (let k = 0; k < 9; k++) rect(c, x - 13 + k * 3, y - 18, 3, 6, k % 2 ? '#fff' : col); rect(c, x - 14, y - 20, 29, 2, INK); rect(c, x - 13, y - 21, 27, 2, '#fff');
+  }
+  function lights(c) { const cols = ['#ff5a4a', '#ffd23f', '#5ad67d', '#7ea2ff']; for (let x = 0; x < LW; x++) { const y = 5 + r0(Math.sin((x % 40) / 40 * Math.PI) * 5); rect(c, x, y, 1, 1, INK); if (x % 8 === 4) { rect(c, x - 1, y + 1, 3, 3, INK); rect(c, x, y + 1, 2, 2, cols[(x >> 3) % 4]); } } }
+
   function paintField(w, map) {
     const T = THEMES[map?.id] || THEMES.camp, SOFT = T.soft, SHADE = T.shade;
     bg = layer(); marks = layer(); mg = marks.getContext('2d');
@@ -162,6 +180,10 @@
     if (map?.id === 'castle') { tower(c, 24, 23); tower(c, 60, 23); tower(c, 260, 23); tower(c, 296, 23); }
     if (map?.id === 'corners') { cabin(c, 90, 22, '#a8693c'); cabin(c, 230, 22, '#8f5a2c'); }
     if (map?.id === 'maze') { igloo(c, 60, 22); fire(c, 88, 23); fire(c, 232, 23); igloo(c, 260, 22); }
+    if (map?.id === 'cave') for (const [x, h, i] of [[36, 20, 0], [62, 15, 1], [112, 18, 0], [210, 18, 1], [256, 22, 0], [286, 15, 1]]) crystal(c, x, 23, h, i ? '#b79bff' : '#7fe0f0', i ? '#8a68e0' : '#3fa9cc');
+    if (map?.id === 'farm') { cabin(c, 60, 22, '#c0392b'); hay(c, 94, 23); hay(c, 112, 23); cabin(c, 252, 22, '#c0392b'); hay(c, 216, 23); }
+    if (map?.id === 'peak') { mountain(c, 58, 24, 21); mountain(c, 88, 24, 15); mountain(c, 226, 24, 16); mountain(c, 262, 24, 22); }
+    if (map?.id === 'fair') { stall(c, 48, 23, '#e63b2e'); stall(c, 86, 23, '#12805f'); fire(c, 114, 23); fire(c, 206, 23); stall(c, 234, 23, '#12805f'); stall(c, 272, 23, '#e63b2e'); lights(c); }
     if (map?.id === 'village') { cabin(c, 46, 22, '#a8693c'); cabin(c, 104, 21, '#8f5a2c'); cabin(c, 212, 21, '#8f5a2c'); cabin(c, 272, 22, '#a8693c'); }
   }
 

@@ -95,9 +95,9 @@ test('own snowballs pass your own wall; a giant smashes right through', () => {
 });
 
 test('maps: same hideouts on both sides, nobody starts inside one, tougher stuff lasts longer', () => {
-  assert.equal(M.MAPS.length, 3);
+  assert.equal(M.MAPS.length, 7);
   for (const map of M.MAPS) {
-    const w = S.createWorld({ rule: 'waves', map, players: [{ side: 0 }, { side: 0 }, { side: 0 }, ...V.waveSpec(9)] });
+    const w = S.createWorld({ rule: 'waves', map, players: [{ side: 0 }, { side: 0 }, { side: 0 }, { side: 0 }, ...V.waveSpec(9)] });
     assert.equal(w.walls.filter(o => o.side === 0).length, w.walls.filter(o => o.side === 1).length);
     const at = w.players.map(p => [p.x, p.y]);
     S.step(w, {}, DT);
@@ -376,7 +376,7 @@ test('capture the flag: bots really steal flags, on every map, and it fits onlin
   let points = 0, big = 0;
   const all = [...M.FLAG_MAPS, ...M.MAPS];
   for (let seed = 0; seed < 14; seed++) {
-    const map = all[seed % 7], w = S.createWorld({ rule: 'flag', seed, map, players: [0, 1, 0, 1].map(side => V.flagBot({ side })) }), copy = mini('flag', [0, 1, 0, 1].map(side => ({ side })));
+    const map = all[seed % all.length], w = S.createWorld({ rule: 'flag', seed, map, players: [0, 1, 0, 1].map(side => V.flagBot({ side })) }), copy = mini('flag', [0, 1, 0, 1].map(side => ({ side })));
     let t = 0;
     while (w.winner === null && t < 230) { const inp = {}; for (const p of w.players) inp[p.id] = B.think(w, p, DT); S.step(w, inp, DT); t += DT; if (Math.round(t * 60) % 6 === 0) { const m = JSON.parse(JSON.stringify(N.pack(w))); big = Math.max(big, JSON.stringify(m).length); N.unpack(copy, m); assert.equal(copy.players.findIndex(p => p.id === copy.flags[0].by), w.players.findIndex(p => p.id === w.flags[0].by)); } }
     assert.ok(w.winner !== null); points += w.points[0] + w.points[1];
@@ -401,7 +401,7 @@ test('flag maps: fair for both sides, room to start and get up, and a way from b
   }
 });
 
-test('always changing: every map comes by in one match, nobody gets stuck, guests can follow', () => {
+test('always changing: 8 or more maps in one match, nobody gets stuck, guests can follow', () => {
   const all = [...M.FLAG_MAPS, ...M.MAPS];
   for (let seed = 1; seed <= 4; seed++) {
     const w = S.createWorld({ rule: 'flag', seed, map: all[0], maps: all, players: [0, 1, 0, 1].map(side => V.flagBot({ side })) }), copy = mini('flag', [0, 1, 0, 1].map(side => ({ side })));
@@ -418,7 +418,7 @@ test('always changing: every map comes by in one match, nobody gets stuck, guest
       }
       w.events = [];
     }
-    if (t >= 179) assert.equal(seen.size, 7);
+    if (t >= 179) assert.ok(seen.size >= 8);
     if (process.env.SHOW) console.log('changing', w.points, t.toFixed(0), seen.size);
   }
 });
@@ -499,4 +499,48 @@ test('super cards: only with both cards at the top, first in the next pick, and 
   const w = S.createWorld({ rule: 'duel', chaos: false, map: M.MAPS[0], players: [{ side: 0, ammo: 0, stats: V.statsFor(S.BASE, { scoop: 4, pocket: 3, machine: 1 }) }, { side: 1, ammo: 0 }] });
   for (let i = 0; i < 160; i++) S.step(w, {}, DT);
   assert.deepEqual(w.players.map(p => p.ammo), [2, 0], 'the snow machine works alone');
+});
+
+test('waves with friends: more bots, a friend pulls you up, and it is only over when everybody is down', () => {
+  assert.deepEqual([1, 2, 5, 9].map(n => V.waveCount(n)), [1, 1, 2, 8]);
+  assert.deepEqual([1, 2, 3, 4].map(p => V.waveSpec(9, p).length), [8, 16, 24, 32]);
+  assert.ok(V.waveSpec(5, 3)[0].hearts > V.waveSpec(5)[0].hearts);
+  const make = () => S.createWorld({ rule: 'waves', chaos: false, players: [{ side: 0, y: 300 }, { side: 0, y: 340 }, { side: 1 }] });
+  let w = make(), [a, b] = w.players;
+  S.hitPlayer(w, a, { vx: 1, vy: 0 }); assert.ok(a.down && !a.out); run(w, {}, S.REVIVE_TIME + 0.1);
+  assert.equal(w.winner, null); assert.ok(!a.down && a.hearts === 1);
+  w = make(); [a, b] = w.players;
+  S.hitPlayer(w, a, { vx: 1, vy: 0 }); S.hitPlayer(w, b, { vx: 1, vy: 0 }); S.step(w, {}, DT); assert.equal(w.winner, 1);
+  w = make(); [a, b] = w.players; b.kind = 'bot'; // a friend left: the bot in their place stays in the game
+  S.hitPlayer(w, b, { vx: 1, vy: 0 }); run(w, {}, 0.5); assert.equal(w.players[1], b); assert.ok(b.down);
+});
+
+test('waves online: friends see the same bots, bosses, hearts and falling snow, in small messages', () => {
+  let big = 0;
+  for (const n of [4, 5, 10, 14]) {
+    const spec = V.waveSpec(n, 4), hero = () => ({ side: 0, hearts: 9, stats: V.statsFor(S.BASE, { heart: 3 }) });
+    const w = S.createWorld({ rule: 'waves', seed: n, map: M.MAPS[n % 7], reserve: spec.slice(8), cap: 8, players: [hero(), hero(), hero(), hero(), ...spec.slice(0, 8)] });
+    const copy = S.createWorld({ rule: 'waves', chaos: false, map: w.map, players: [] });
+    const brains = w.players.slice(0, 4).map(p => ({ skill: V.botSkill(0.6) }));
+    for (let i = 0; i < 60 * 40 && w.winner === null; i++) {
+      const inp = {}; w.players.forEach((p, k) => { if (k < 4) p.skill = brains[k].skill; inp[p.id] = B.think(w, p, DT); });
+      S.step(w, inp, DT);
+      if (i % 6) continue;
+      const m = JSON.parse(JSON.stringify(N.pack(w))); big = Math.max(big, JSON.stringify(m).length);
+      N.unpack(copy, m); N.glide(copy, DT, 0, S.IDLE);
+      assert.deepEqual(copy.players.map(p => [p.id, p.side, p.hearts, p.boss, p.down, p.out]), w.players.map(p => [p.id, p.side, p.hearts, p.boss, p.down, p.out]));
+      assert.equal(copy.drops.length, Math.min(16, w.drops.length)); assert.equal(copy.reserve.length, w.reserve.length);
+    }
+  }
+  console.log('biggest wave message', big); assert.ok(big < 5000, String(big));
+  assert.deepEqual(V.cleanLevels({ heart: 99, nope: 3, cookie: 1 }, true), { cookie: 1, heart: 3 }); assert.deepEqual(V.cleanLevels({ heart: 2 }), {});
+});
+
+test('3v3 and 4v4: everybody has a free spot on every map and the match ends', () => {
+  for (const n of [3, 4]) M.MAPS.forEach((map, i) => {
+    const w = S.createWorld({ rule: 'team', seed: i, map, players: Array.from({ length: n * 2 }, (_, k) => V.makeBot(0.6, { side: k % 2 })) });
+    for (const p of w.players) assert.ok(S.free(w, p.x, p.y, S.R), map.id);
+    let t = 0; while (w.winner === null && t < 400) { const inp = {}; for (const p of w.players) inp[p.id] = B.think(w, p, DT); S.step(w, inp, DT); t += DT; }
+    assert.ok(w.winner !== null, `${n}v${n} ${map.id}`);
+  });
 });

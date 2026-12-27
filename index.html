@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Snow Attack</title>
-<meta name="claude:search" content="A chaotic 2D pixel art snowball fight game seen from above, on a white snowfield edged with pine trees. Two people play on one keyboard, friends play online with a code, or one person fights waves of bots with three hearts and picks upgrade cards between waves, with a boss every fifth wave. Quick mini games too: capture the flag, target shooting, smashing the other side's snowman and a one minute snow rush. Three maps with breakable hideouts. Scoop snow, dig piles, build ice walls and dive out of the way. Playable on phones with touch controls. Arcade party game, dodgeball in the snow.">
+<meta name="claude:search" content="A chaotic 2D pixel art snowball fight game seen from above, on a white snowfield edged with pine trees. Two people play on one keyboard, up to eight friends play online with a code (1v1 to 4v4), or one to four people fight waves of bots with three hearts and pick upgrade cards between waves, with a boss every fifth wave. Quick mini games too: capture the flag, target shooting, smashing the other side's snowman and a one minute snow rush. Seven maps with breakable hideouts. Scoop snow, dig piles, build ice walls and dive out of the way. Playable on phones with touch controls. Arcade party game, dodgeball in the snow.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f3d37">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,13 +36,17 @@
   <section class="screen" id="menu">
     <h1>Snow Attack</h1>
     <div id="tree"><svg id="lines" aria-hidden="true"></svg><div id="treeCols"></div></div>
-    <div class="panel bar"><b>Map</b><div id="maps"></div><button data-do="help" class="quiet">Controls</button><button id="fullBtn" class="quiet" hidden>Full screen</button></div>
+    <div class="panel bar"><button id="mapBtn" data-do="maps" class="quiet"></button><button data-do="help" class="quiet">Controls</button><button id="fullBtn" class="quiet" hidden>Full screen</button></div>
   </section>
   <section class="screen" id="arenas" hidden>
-    <h2>Pick a map</h2><div id="arenaRow"></div><button data-do="noarena" class="quiet">Back</button>
+    <h2>Pick a map</h2><div id="arenaRow" class="arenas"></div><button data-do="noarena" class="quiet">Back</button>
+  </section>
+  <section class="screen" id="maps" hidden>
+    <h2>Pick a map</h2><div id="mapRow" class="arenas"></div><button data-do="menu" class="quiet">Back</button>
   </section>
   <section class="screen" id="rules" hidden>
     <div class="panel box"><h2>Match rules</h2>
+      <div class="rule" id="teamRule" hidden><p id="teamSays">You two play</p><div class="picks" role="group" aria-labelledby="teamSays"><button class="pick" data-team="0">Against each other</button><button class="pick" data-team="1">Together</button></div></div>
       <div class="rule"><p id="goalSays">Points to win</p><div class="picks" id="goalRow" role="group" aria-labelledby="goalSays"></div></div>
       <div class="rule"><p id="cardsSays">Pick a card after every round</p><div class="picks" role="group" aria-labelledby="cardsSays"><button class="pick" data-deal="0">No cards</button><button class="pick" data-deal="1">Cards</button></div></div>
       <button data-do="rulesok">Continue</button><button data-do="norules" class="quiet">Back</button></div>
@@ -68,7 +72,7 @@
         </tbody>
       </table>
     </div>
-    <p>Nothing can hit you in mid-dive. Every 5th wave is a boss. In 2v2, stand next to a knocked-down teammate to pull them up.</p>
+    <p>Nothing can hit you in mid-dive. Every 5th wave is a boss. In teams and in waves together, stand next to a knocked-down teammate to pull them up.</p>
     <button data-do="menu">Back</button>
   </section>
   <p id="fillTip">Turn your phone upright and back to fill the screen</p>
