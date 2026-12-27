@@ -1,45 +1,45 @@
-// Phone and tablet controls: a stick for your left thumb that never covers the field, and four buttons on the right.
+// Phone and tablet controls: a stick that appears under your left thumb, and four buttons on the right.
 (function (root) {
-  const $ = id => document.getElementById(id), REACH = 32, AIM_FROM = 18, SHORTEST = 100;
-  const stick = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, held = {}, timers = {};
+  const $ = id => document.getElementById(id), REACH = 32, DRAG = 48, AIM_FROM = 18, SHORTEST = 100;
+  const stick = { x: 0, y: 0, id: null, ox: 0, oy: 0, cx: 0, cy: 0 }, lift = [], held = {}, timers = {};
   let aim = null, aimTimer = 0, on = matchMedia('(pointer: coarse)').matches, keys = false;
   const pad = $('pad'), zone = $('stickZone'), base = $('stick'), nub = $('nub'), sync = () => document.body.classList.toggle('touch', on);
 
   function reset() {
     Object.assign(stick, { x: 0, y: 0, id: null }); aim = null; clearTimeout(aimTimer);
     for (const k in held) { held[k] = false; clearTimeout(timers[k]); }
-    base.classList.remove('live'); base.style.transform = nub.style.transform = '';
+    base.classList.remove('live', 'over'); base.style.transform = nub.style.transform = '';
     for (const b of pad.querySelectorAll('[data-pad]')) { b.classList.remove('down'); b.style.removeProperty('--aim'); b.classList.remove('aiming'); }
   }
 
   // ---------- stick ----------
-  zone.addEventListener('pointerdown', e => {
-    if (stick.id !== null) return;
-    e.preventDefault(); zone.setPointerCapture(e.pointerId);
-    base.style.transform = ''; const r = base.getBoundingClientRect();
-    Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY });
-    // The stick comes to your thumb, but stops at the edge of the field so it can't hide anyone.
-    const field = $('field').getBoundingClientRect(), beside = field.left >= r.width; let x = e.clientX, y = e.clientY;
-    if (beside) x = Math.min(x, field.left - r.width / 2 - 6); else y = Math.max(y, field.bottom + r.height / 2 + 10);
-    x = Math.max(x, r.width / 2 + 4); y = Math.min(y, innerHeight - r.height / 2 - 6);
-    base.classList.add('live'); base.style.transform = `translate(${x - r.left - r.width / 2}px, ${y - r.top - r.height / 2}px)`;
-  });
+  // It appears right under your thumb, wherever that is on the left half. The newest finger always wins, so it can never get stuck on an old one.
+  function grab(e) {
+    try { zone.setPointerCapture(e.pointerId); } catch { /* that finger is already gone */ }
+    base.style.transform = nub.style.transform = ''; const r = base.getBoundingClientRect(), field = $('field').getBoundingClientRect(), x = e.clientX, y = e.clientY;
+    Object.assign(stick, { x: 0, y: 0, id: e.pointerId, ox: x, oy: y, cx: r.left + r.width / 2, cy: r.top + r.height / 2 });
+    base.classList.add('live'); base.classList.toggle('over', x + r.width / 2 > field.left && y - r.height / 2 < field.bottom); // see-through on top of the field
+    place();
+  }
+  const place = () => { base.style.transform = `translate(${stick.ox - stick.cx}px, ${stick.oy - stick.cy}px)`; };
+  zone.addEventListener('pointerdown', e => { e.preventDefault(); grab(e); });
   zone.addEventListener('pointermove', e => {
+    if (stick.id === null && e.pointerType === 'touch') grab(e); // still holding on after a pause or the cards
     if (e.pointerId !== stick.id) return;
-    const dx = e.clientX - stick.ox, dy = e.clientY - stick.oy, d = Math.hypot(dx, dy) || 1, far = Math.min(d, REACH);
-    const push = d < 8 ? 0 : Math.min(1, d / 32);
-    stick.x = dx / d * push; stick.y = dy / d * push;
-    nub.style.transform = `translate(${dx / d * far}px, ${dy / d * far}px)`;
+    let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const d = Math.hypot(dx, dy) || 1;
+    if (d > DRAG) { stick.ox += dx * (1 - DRAG / d); stick.oy += dy * (1 - DRAG / d); place(); } // a far thumb pulls the stick along, so turning back works at once
+    const push = d < 8 ? 0 : Math.min(1, d / 32), far = Math.min(d, REACH); dx /= d; dy /= d;
+    stick.x = dx * push; stick.y = dy * push;
+    nub.style.transform = `translate(${dx * far}px, ${dy * far}px)`;
   });
-  const letGo = e => { if (e.pointerId !== stick.id) return; Object.assign(stick, { x: 0, y: 0, id: null }); base.classList.remove('live'); base.style.transform = nub.style.transform = ''; };
-  for (const t of ['pointerup', 'pointercancel']) zone.addEventListener(t, letGo);
+  const freeStick = () => { Object.assign(stick, { x: 0, y: 0, id: null }); base.classList.remove('live', 'over'); base.style.transform = nub.style.transform = ''; };
+  for (const t of ['pointerup', 'pointercancel']) zone.addEventListener(t, e => { if (e.pointerId === stick.id) freeStick(); });
 
   // ---------- buttons ----------
   for (const b of pad.querySelectorAll('[data-pad]')) {
     const k = b.dataset.pad; let id = null, x = 0, y = 0, since = 0;
     b.addEventListener('pointerdown', e => {
-      if (id !== null && held[k]) return;
-      e.preventDefault(); b.setPointerCapture(e.pointerId); clearTimeout(timers[k]);
+      e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* that finger is already gone */ } clearTimeout(timers[k]);
       id = e.pointerId; x = e.clientX; y = e.clientY; since = performance.now(); held[k] = true; b.classList.add('down');
       if (k === 'throw') { clearTimeout(aimTimer); aim = null; }
     });
@@ -56,7 +56,11 @@
       timers[k] = setTimeout(() => { held[k] = false; if (k === 'throw') aimTimer = setTimeout(() => { aim = null; }, 250); }, Math.max(0, SHORTEST - (performance.now() - since)));
     };
     for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, up);
+    lift.push([b, () => { if (id !== null) up({ pointerId: id }); }]);
   }
+  // Phones sometimes forget to say that a finger was lifted. Every touch lists the fingers that are really down, so let go of what nobody holds.
+  lift.push([zone, () => { if (stick.id !== null) freeStick(); }]);
+  for (const t of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(t, e => { for (const [el, free] of lift) if (![...e.touches].some(o => el.contains(o.target))) free(); }, { capture: true, passive: true });
   pad.addEventListener('contextmenu', e => e.preventDefault());
 
   // ---------- menus and cards ----------

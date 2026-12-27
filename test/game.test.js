@@ -269,7 +269,7 @@ test('new cards do what they say', () => {
   w = solo(card('bomb'), [{ ...foe, y: 650 }]); me = w.players[0];
   run(w, { [me.id]: I({ throw: true, aim: { x: 900, y: 400 } }) }, 0.7);
   let most = 0; for (let i = 0; i < 180; i++) { S.step(w, { [me.id]: I({ aim: { x: 900, y: 400 } }) }, DT); most = Math.max(most, w.balls.length); }
-  assert.equal(most, 5); assert.equal(w.balls.length, 0);
+  assert.equal(most, 4); assert.equal(w.balls.length, 0);
   w = solo(card('cookie'), Array(9).fill({ side: 1 })); me = w.players[0]; me.hearts = 1;
   w.players.slice(1, 9).forEach(p => S.hitPlayer(w, p, { vx: 1, vy: 0 })); assert.equal(me.hearts, 2);
   const miss = homing => { const v = solo(homing ? card('homing', 3) : {}, [{ side: 1, y: 400, x: 1000 }]), m = v.players[0], aim = { x: 1000, y: 320 }; run(v, { [m.id]: I({ throw: true, aim }) }, 0.7); run(v, { [m.id]: I({ aim }) }, 2); return v.winner; };

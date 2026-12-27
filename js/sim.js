@@ -403,7 +403,7 @@
   }
   function explode(w, b) {
     if (!b.bomb || b.mini) return;
-    const n = 2 + b.bomb * 3, start = w.rng() * 6;
+    const n = 1 + b.bomb * 3, start = w.rng() * 6;
     for (let i = 0; i < n; i++) {
       const a = start + (i / n) * Math.PI * 2;
       w.extra.push({ ...b, id: w.nextId++, mini: true, giant: false, homing: 0, r: 6, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, ax: 0, ay: 0, t: 0, life: 0.24 });

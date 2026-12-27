@@ -57,7 +57,7 @@
     // Gold cards: only after beating a boss.
     { id: 'homing', kind: 'gold', stat: 'Steering', show: s => String(s.homing), name: 'Smart snow', text: 'Your snowballs steer toward bots', max: 3, apply: add('homing', 1) },
     { id: 'power', kind: 'gold', stat: 'Hearts per hit', show: s => String(s.dmg), name: 'Power pitch', text: 'Your snowballs hit harder', max: 2, apply: add('dmg', 1) },
-    { id: 'bomb', kind: 'gold', stat: 'Pieces', show: s => String(s.bomb ? 2 + s.bomb * 3 : 0), name: 'Snow bomb', text: 'Your snowballs burst into little ones', max: 2, apply: add('bomb', 1) },
+    { id: 'bomb', kind: 'gold', stat: 'Pieces', show: s => String(s.bomb ? 1 + s.bomb * 3 : 0), name: 'Snow bomb', text: 'Your snowballs burst into little ones', max: 2, apply: add('bomb', 1) },
     { id: 'bubble', kind: 'gold', stat: 'Free hits per wave', show: s => String(s.shield), name: 'Ice bubble', text: 'Blocks the first hit of every wave', max: 3, apply: add('shield', 1) },
     { id: 'buddy', kind: 'gold', stat: 'Helpers', show: s => String(s.buddies), name: 'Snow buddy', text: 'A friendly bot fights next to you', max: 2, apply: add('buddies', 1) },
     { id: 'dashCd', kind: 'dash', stat: 'Dive every', show: s => sec(s.dashCd), name: 'Quick feet', text: 'Dive again sooner, get up faster', max: 4, apply: s => { s.dashCd *= 0.75; s.getUp *= 0.75; } },
@@ -88,7 +88,7 @@
     { id: 'snowmagnet', pair: ['magnet', 'early'], stat: 'Snowballs per dive', show: s => (s.diveScoop > 9 ? 'all' : String(s.diveScoop)), name: 'Snow magnet', text: 'One dive fills all your pockets', apply: add('diveScoop', 9) },
     { id: 'fireheart', pair: ['heart', 'regen'], stat: 'Hearts', show: s => String(s.maxHearts), name: 'Heart of fire', text: 'Two more hearts, and they heal twice as fast', apply: s => { s.maxHearts += 2; s.regen *= 0.5; }, hearts: 2 },
     { id: 'armor', pair: ['cookie', 'coat'], stat: 'A heart every', show: s => `${s.snackEvery} hits`, name: 'Ginger armor', text: 'Every 2 hits give a heart, and you stay safe longer', apply: s => { s.snackEvery = 2; s.safe += 1; } },
-    { id: 'fireworks', pair: ['homing', 'bomb'], stat: 'Pieces', show: s => String(s.bomb ? 2 + s.bomb * 3 : 0), name: 'Fireworks', text: 'Snowballs hunt bots down and burst wide', apply: s => { s.homing += 2; s.bomb += 1; } },
+    { id: 'fireworks', pair: ['homing', 'bomb'], stat: 'Pieces', show: s => String(s.bomb ? 1 + s.bomb * 3 : 0), name: 'Fireworks', text: 'Snowballs hunt bots down and burst wide', apply: s => { s.homing += 2; s.bomb += 1; } },
     { id: 'knight', pair: ['power', 'bubble'], stat: 'Free hits per wave', show: s => String(s.shield), name: 'Frost knight', text: 'Two more free hits, and you hit even harder', apply: s => { s.dmg += 1; s.shield += 2; } },
   ].map(c => ({ ...c, kind: 'super', max: 1 }));
   const ALL = [...CARDS, ...SUPERS], byId = id => ALL.find(c => c.id === id), SLOTS = { solo: 12, friends: 5 }; // how many different cards you can have; super cards are extra

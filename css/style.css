@@ -122,7 +122,7 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 .touch #help table, .touch .foot kbd { display: none; }
 .touch.mouseaim #pad { position: absolute; inset: 0; display: block; touch-action: none; }
 #stickZone { position: absolute; inset: 0 50% 0 0; touch-action: none; }
-#stick { position: absolute; left: calc((var(--left) - 88px) / 2); bottom: 22px; width: 88px; height: 88px; display: grid; place-items: center; background: rgb(29 27 58 / .38); box-shadow: 0 -4px 0 rgb(29 27 58 / .7), 0 4px 0 rgb(29 27 58 / .7), -4px 0 0 rgb(29 27 58 / .7), 4px 0 0 rgb(29 27 58 / .7); opacity: .75; } #stick.live { opacity: 1; }
+#stick { position: absolute; left: calc((var(--left) - 88px) / 2); bottom: 22px; width: 88px; height: 88px; display: grid; place-items: center; background: rgb(29 27 58 / .38); box-shadow: 0 -4px 0 rgb(29 27 58 / .7), 0 4px 0 rgb(29 27 58 / .7), -4px 0 0 rgb(29 27 58 / .7), 4px 0 0 rgb(29 27 58 / .7); opacity: .75; } #stick.live { opacity: 1; } #stick.over { opacity: .45; }
 #nub { width: 40px; height: 40px; background: #fff; box-shadow: var(--frame), inset 0 -6px 0 #b4bdf0; }
 #buttons { position: absolute; right: 16px; bottom: 20px; display: grid; grid-template-columns: 78px 92px; gap: 14px; align-items: end; justify-items: end; }
 #buttons button { position: relative; width: 78px; height: 70px; min-height: 0; padding: 4px 0 8px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; font-size: 21px; line-height: 1; color: #fff; background: rgb(42 47 107 / .86); box-shadow: var(--frame), inset 0 -5px 0 #5a66bd; touch-action: none; transform: none; }
