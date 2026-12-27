@@ -14,7 +14,7 @@
     speed: 215, pocket: 3, scoop: 0.6, pileScoop: 0.14, throwSpeed: 1, chargeTime: 0.6, ballR: 8,
     dashCd: 1.6, dashTime: 0.36, dashSpeed: 450, getUp: 0.42, wallHp: 1, wallCd: 1.4, dig: 0.34,
     regen: 14, maxHearts: 3, split: 0, giantEvery: 0,
-    safe: 1.3, dmg: 1, wallDmg: 1, snackEvery: 0, diveBalls: 0, diveScoop: 0, startPile: 0, homing: 0, bomb: 0, shield: 0, buddies: 0,
+    safe: 1.3, dmg: 1, wallDmg: 1, snackEvery: 0, diveBalls: 0, diveScoop: 0, startPile: 0, homing: 0, bomb: 0, shield: 0, buddies: 0, reload: 0,
   };
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -277,6 +277,8 @@
       p.regenT += dt;
       if (p.regenT >= s.regen) { p.regenT = 0; p.hearts++; emit(w, 'heal', { x: p.x, y: p.y }); }
     } else p.regenT = 0;
+
+    if (s.reload && p.ammo < s.pocket) { p.loadT = (p.loadT || 0) + dt; if (p.loadT >= s.reload) { p.loadT = 0; p.ammo++; } } else p.loadT = 0; // the snow machine
 
     const len = Math.hypot(input.mx, input.my) || 1, m = Math.min(1, len);
     const mx = (input.mx / len) * m, my = (input.my / len) * m;

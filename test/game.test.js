@@ -208,7 +208,8 @@ test('cards: three different ones, stop at their max, none left is fine', () => 
   const got = V.drawCards({}, S.makeRng(4), 3);
   assert.equal(new Set(got.map(c => c.id)).size, 3);
   const all = Object.fromEntries(V.CARDS.map(c => [c.id, c.max]));
-  assert.deepEqual(V.drawCards(all, S.makeRng(1), 3, true), []);
+  assert.ok(V.drawCards(all, S.makeRng(1), 3, true).every(c => c.kind === 'super'), 'everything at the top: only super cards are left');
+  assert.deepEqual(V.drawCards(Object.fromEntries(V.ALL.map(c => [c.id, c.max])), S.makeRng(1), 3, true), []);
   for (let i = 0; i < 40; i++) {
     assert.ok(V.drawCards({}, S.makeRng(i), 3).every(c => c.kind !== 'gold'));
     assert.ok(V.drawCards({}, S.makeRng(i), 3, true).every(c => c.kind === 'gold'));
@@ -466,8 +467,36 @@ test('cards between friends: no hearts or gold, junk levels are cleaned, bots ca
   assert.deepEqual(V.cleanLevels({ size: 99, arm: -4, heart: 2, bomb: 1, nope: 3, split: 'x', dig: 1.7 }), { size: 3, dig: 1 });
   assert.deepEqual(V.cleanLevels(null), {});
   const full = Object.fromEntries(V.FRIENDS.map(c => [c.id, c.max]));
-  assert.equal(V.drawFriends(full, Math.random, 3).length, 0);
+  assert.equal(V.drawFriends({ ...full, ...Object.fromEntries(V.SUPERS.map(c => [c.id, 1])) }, Math.random, 3).length, 0);
   const bot = V.makeBot(0.5, { side: 0 }), stats = V.statsFor({ ...S.BASE, ...bot.stats }, full);
   assert.ok(Object.values(stats).every(Number.isFinite) && stats.speed > bot.stats.speed);
   assert.equal(S.createWorld({ rule: 'duel', map: M.MAPS[0], players: [{ side: 0, stats }, { side: 1 }] }).players[0].hearts, 1);
+});
+
+test('card limit: 12 different ones alone, 5 with friends, then only better levels of your own', () => {
+  for (const [slots, draw] of [[V.SLOTS.solo, (l, r) => V.drawCards(l, r, 3)], [V.SLOTS.friends, (l, r) => V.drawFriends(l, r, 3)]]) {
+    for (let seed = 1; seed <= 30; seed++) {
+      const rng = S.makeRng(seed), levels = {}; let picks = 0;
+      for (let hand; (hand = draw(levels, rng)).length; picks++) { const c = hand[Math.floor(rng() * hand.length)]; levels[c.id] = (levels[c.id] || 0) + 1; assert.ok(levels[c.id] <= c.max && picks < 200); }
+      assert.equal(V.kinds(levels), slots);
+      for (const c of V.SUPERS) assert.equal(!!levels[c.id], c.pair.every(id => V.topped(levels, id)), c.name);
+    }
+  }
+});
+
+test('super cards: only with both cards at the top, first in the next pick, and every one does something', () => {
+  const used = V.SUPERS.flatMap(c => c.pair);
+  assert.equal(new Set(used).size, used.length); // no card is in two pairs
+  for (const c of V.SUPERS) {
+    const [a, b] = c.pair.map(id => V.ALL.find(o => o.id === id)), both = { [a.id]: a.max, [b.id]: b.max };
+    assert.equal(V.drawCards(both, Math.random, 3)[0].id, c.id);
+    assert.ok(!V.drawCards({ ...both, [b.id]: b.max - 1 }, Math.random, 3).some(o => o.kind === 'super'));
+    assert.notDeepEqual(V.statsFor(S.BASE, both), V.statsFor(S.BASE, { ...both, [c.id]: 1 }));
+    assert.notEqual(c.show(V.statsFor(S.BASE, both), S.BASE), c.show(V.statsFor(S.BASE, { ...both, [c.id]: 1 }), S.BASE), c.name);
+  }
+  assert.deepEqual(V.cleanLevels({ arm: 4, charge: 3, superthrow: 5, avalanche: 1, fireheart: 1 }), { arm: 4, charge: 3, superthrow: 1 });
+  assert.ok(V.friendCard('superthrow') && !V.friendCard('knight') && !V.friendCard('nope'));
+  const w = S.createWorld({ rule: 'duel', chaos: false, map: M.MAPS[0], players: [{ side: 0, ammo: 0, stats: V.statsFor(S.BASE, { scoop: 4, pocket: 3, machine: 1 }) }, { side: 1, ammo: 0 }] });
+  for (let i = 0; i < 160; i++) S.step(w, {}, DT);
+  assert.deepEqual(w.players.map(p => p.ammo), [2, 0], 'the snow machine works alone');
 });

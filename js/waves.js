@@ -75,9 +75,30 @@
     { id: 'dig', kind: 'shovel', stat: 'Wall every', show: s => sec(s.wallCd), name: 'Mega shovel', text: 'Walls and piles 35% faster', max: 3, apply: s => { s.dig *= 0.65; s.wallCd *= 0.65; } },
   ];
 
+  // Super cards: get both cards of a pair to their top level and the super card comes up in the next pick.
+  const SUPERS = [
+    { id: 'superthrow', pair: ['arm', 'charge'], stat: 'Throw speed', show: (s, b) => part(s.throwSpeed, b.throwSpeed), name: 'Super throw', text: 'Full power in a blink, and even faster', apply: s => { s.throwSpeed *= 1.25; s.chargeTime *= 0.35; } },
+    { id: 'avalanche', pair: ['size', 'giant'], stat: 'Giant throws', show: s => (s.giantEvery === 2 ? 'every 2nd' : `every ${s.giantEvery}th`), name: 'Avalanche', text: 'Every second throw is a giant snowball', apply: s => { s.giantEvery = 2; } },
+    { id: 'storm', pair: ['split', 'hard'], stat: 'Per throw', show: s => String(1 + 2 * s.split), name: 'Snowstorm', text: 'A wide storm of snow that eats walls', apply: s => { s.split += 1; s.wallDmg += 2; } },
+    { id: 'bolt', pair: ['speed', 'dashCd'], stat: 'Run speed', show: (s, b) => part(s.speed, b.speed), name: 'Lightning feet', text: 'Run 20% faster, dive twice as often', apply: s => { s.speed *= 1.2; s.dashCd *= 0.5; s.getUp *= 0.6; } },
+    { id: 'meteor', pair: ['dashLen', 'diveBomb'], stat: 'Snowballs per dive', show: s => String(s.diveBalls), name: 'Meteor dive', text: 'Every landing is an explosion of snow', apply: add('diveBalls', 8) },
+    { id: 'machine', pair: ['scoop', 'pocket'], stat: 'A snowball every', show: s => (s.reload ? sec(s.reload) : 'never'), name: 'Snow machine', text: 'Your pockets fill up by themselves', apply: s => { s.reload = 1.2; } },
+    { id: 'fortress', pair: ['wall', 'dig'], stat: 'Hits per brick', show: s => String(s.wallHp), name: 'Ice fortress', text: 'Walls twice as tough, twice as often', apply: s => { s.wallHp *= 2; s.wallCd *= 0.5; } },
+    { id: 'snowmagnet', pair: ['magnet', 'early'], stat: 'Snowballs per dive', show: s => (s.diveScoop > 9 ? 'all' : String(s.diveScoop)), name: 'Snow magnet', text: 'One dive fills all your pockets', apply: add('diveScoop', 9) },
+    { id: 'fireheart', pair: ['heart', 'regen'], stat: 'Hearts', show: s => String(s.maxHearts), name: 'Heart of fire', text: 'Two more hearts, and they heal twice as fast', apply: s => { s.maxHearts += 2; s.regen *= 0.5; }, hearts: 2 },
+    { id: 'armor', pair: ['cookie', 'coat'], stat: 'A heart every', show: s => `${s.snackEvery} hits`, name: 'Ginger armor', text: 'Every 2 hits give a heart, and you stay safe longer', apply: s => { s.snackEvery = 2; s.safe += 1; } },
+    { id: 'fireworks', pair: ['homing', 'bomb'], stat: 'Pieces', show: s => String(s.bomb ? 2 + s.bomb * 3 : 0), name: 'Fireworks', text: 'Snowballs hunt bots down and burst wide', apply: s => { s.homing += 2; s.bomb += 1; } },
+    { id: 'knight', pair: ['power', 'bubble'], stat: 'Free hits per wave', show: s => String(s.shield), name: 'Frost knight', text: 'Two more free hits, and you hit even harder', apply: s => { s.dmg += 1; s.shield += 2; } },
+  ].map(c => ({ ...c, kind: 'super', max: 1 }));
+  const ALL = [...CARDS, ...SUPERS], byId = id => ALL.find(c => c.id === id), SLOTS = { solo: 12, friends: 5 }; // how many different cards you can have; super cards are extra
+  const superOf = id => SUPERS.find(c => c.pair.includes(id)), partner = id => { const s = superOf(id); return s && byId(s.pair.find(x => x !== id)); };
+  const kinds = levels => CARDS.filter(c => levels[c.id]).length, topped = (levels, id) => (levels[id] || 0) >= byId(id).max;
+  const ready = levels => SUPERS.filter(c => !levels[c.id] && c.pair.every(id => topped(levels, id)));
+  const open = (list, levels, slots) => { const full = kinds(levels) >= slots; return list.filter(c => !topped(levels, c.id) && (levels[c.id] || !full)); };
+
   // levels: {cardId: timesTaken}
   function drawCards(levels, rng, n, gold = false) {
-    const free = CARDS.filter(c => (levels[c.id] || 0) < c.max), out = [];
+    const free = open(CARDS, levels, SLOTS.solo), out = ready(levels).slice(0, n);
     const pools = [free.filter(c => c.kind !== 'gold')];
     if (gold) pools.unshift(free.filter(c => c.kind === 'gold'));
     for (const pool of pools) while (pool.length && out.length < n) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
@@ -85,7 +106,7 @@
   }
   function statsFor(base, levels) {
     const s = { ...base };
-    for (const c of CARDS) for (let i = 0; i < (levels[c.id] || 0); i++) c.apply(s);
+    for (const c of ALL) for (let i = 0; i < (levels[c.id] || 0); i++) c.apply(s);
     return s;
   }
 
@@ -93,13 +114,18 @@
   const FRIENDS = CARDS.filter(c => !['health', 'gold'].includes(c.kind));
   const SAYS = { diveBomb: 'Landing a dive throws snowballs at them', early: 'Start every round with a snow pile' };
   function drawFriends(levels, rng, n) {
-    const pool = FRIENDS.filter(c => (levels[c.id] || 0) < c.max), out = [];
+    const pool = open(FRIENDS, levels, SLOTS.friends), out = ready(levels).slice(0, n);
     while (pool.length && out.length < n) { const c = pool.splice(Math.floor(rng() * pool.length), 1)[0]; out.push(SAYS[c.id] ? { ...c, text: SAYS[c.id] } : c); }
     return out;
   }
   // Levels that came from someone else: only cards that exist, never above their top level.
-  const cleanLevels = o => Object.fromEntries(FRIENDS.map(c => [c.id, Math.max(0, Math.min(c.max, Math.floor(+o?.[c.id]) || 0))]).filter(a => a[1]));
+  function cleanLevels(o) {
+    const out = {}, put = c => { const n = Math.max(0, Math.min(c.max, Math.floor(+o?.[c.id]) || 0)); if (n) out[c.id] = n; };
+    FRIENDS.forEach(put); ready(out).forEach(put);
+    return out;
+  }
+  const friendCard = id => { const c = FRIENDS.find(o => o.id === id) || SUPERS.find(o => o.id === id && o.pair.every(x => FRIENDS.some(f => f.id === x))); return c && SAYS[id] ? { ...c, text: SAYS[id] } : c; };
 
-  const api = { FRIENDS, SAYS, drawFriends, cleanLevels, botSkill, botStats, makeBot, flagBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
+  const api = { FRIENDS, SAYS, SUPERS, ALL, SLOTS, kinds, topped, superOf, partner, friendCard, drawFriends, cleanLevels, botSkill, botStats, makeBot, flagBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Waves = api;
 })(this);

@@ -35,7 +35,7 @@
     if (id && !T.active()) $(id).querySelector('button')?.focus({ preventScroll: true });
   }
   function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!' || text === 'New map in 3!' || ALL.some(m => m.name === text)); if (text !== $('bannerText').textContent) { $('bannerText').textContent = text; $('bannerText').style.animation = 'none'; void $('bannerText').offsetWidth; $('bannerText').style.animation = ''; } $('bannerSmall').textContent = small; }
-  const owned = () => V.CARDS.filter(c => game?.levels[c.id]).map(c => `<span class="own k-${c.kind}" title="${c.name}">${A.card(c.id)}<b>${game.levels[c.id]}</b></span>`).join('');
+  const owned = () => V.ALL.filter(c => game?.levels[c.id]).map(c => `<span class="own k-${c.kind}" title="${c.name}">${A.card(c.id)}<b>${game.levels[c.id]}</b></span>`).join('');
   function setHud(left, mid, board = '') {
     if (game.hud === left + mid + board) return;
     game.hud = left + mid + board; $('board').innerHTML = board; $('hudLeft').innerHTML = left; $('hudMid').innerHTML = mid;
@@ -142,25 +142,33 @@
   }
   function over(title, text) { phase = 'over'; $('overTitle').textContent = title; $('overText').textContent = text; $('overOwn').innerHTML = owned(); $('againBtn').hidden = !!net && !net.host; $('arenaBtn').hidden = game.mini !== 'flag' || $('againBtn').hidden; $('rulesBtn').hidden = !inRounds(game) || $('againBtn').hidden; if (net) game.over = [title, text]; show('over'); }
 
-  const KIND = { dash: 'Moving', throw: 'Throwing', snow: 'Snow', health: 'Health', shovel: 'Shovel', gold: 'Gold card' };
+  const KIND = { dash: 'Moving', throw: 'Throwing', snow: 'Snow', health: 'Health', shovel: 'Shovel', gold: 'Gold card', super: 'Super card' };
   function pickCard() {
     const cards = V.drawCards(game.levels, Math.random, 3, !!game.boss);
     if (!cards.length) return nextWave(null);
     phase = 'cards'; game.offer = cards;
     const n = V.waveCount(game.wave + 1), boss = V.bossFor(game.wave + 1);
-    $('cardsTitle').textContent = cards[0].kind === 'gold' ? 'Boss reward!' : 'Pick an upgrade';
+    $('cardsTitle').textContent = cards[0].kind === 'super' ? 'Super card!' : cards[0].kind === 'gold' ? 'Boss reward!' : 'Pick an upgrade';
     $('cardsText').textContent = boss ? `Next up: wave ${game.wave + 1}, and it's ${boss.title}! You also get a heart back.` : `Next up: wave ${game.wave + 1} with ${n} ${n === 1 ? 'opponent' : 'opponents'}. You also get a heart back.`;
     showCards(cards, game.levels);
   }
+  // Which card it belongs with, so you can work towards the super card.
+  function pairSays(c, levels) {
+    const s = V.superOf(c.id), other = V.partner(c.id); if (!s || !other) return '';
+    const now = V.topped(levels, other.id) && (levels[c.id] || 0) + 1 >= c.max;
+    return `<span class="pair${now ? ' now' : ''}">${now ? `Unlocks ${s.name}!` : `Pairs with ${other.name}`}</span>`;
+  }
+  const slots = levels => { const max = game.deck ? V.SLOTS.friends : V.SLOTS.solo, n = V.kinds(levels); return `<span class="slots${n >= max ? ' full' : ''}">${n} of ${max} cards</span>`; };
   function showCards(cards, levels) {
     $('cardRow').innerHTML = cards.map((c, i) => {
       const had = levels[c.id] || 0, now = V.statsFor(S.BASE, levels), then = V.statsFor(S.BASE, { ...levels, [c.id]: had + 1 });
       const level = Array.from({ length: c.max }, (_, k) => `<i class="${k < had ? 'on' : k === had ? 'new' : ''}"></i>`).join('');
       return `<button class="card k-${c.kind}" data-card="${i}" style="--i:${i}"><span class="kind">${KIND[c.kind]}</span><span class="scene">${A.card(c.id)}</span><b>${c.name}</b><span class="what">${c.text}</span>`
         + `<span class="stat">${c.stat}<em>${c.show(now, S.BASE)} <span aria-label="becomes">&gt;</span> <strong>${c.show(then, S.BASE)}</strong></em></span>`
+        + pairSays(c, levels)
         + `<span class="foot"><span class="level" role="img" aria-label="Level ${had} of ${c.max}">${level}</span><kbd>${i + 1}</kbd></span></button>`;
     }).join('');
-    $('cardsOwn').innerHTML = owned();
+    $('cardsOwn').innerHTML = slots(levels) + owned();
     show('cards'); document.activeElement?.blur(); // so Space can't pick a card by accident
     game.offerAt = performance.now();
   }
@@ -201,7 +209,7 @@
     if (game.offer === d.hands[next]) return; // already looking at them
     game.picker = next; game.offer = d.hands[next];
     const p = world.players[next];
-    handOut(d.hands[next], game.deck[next], net ? 'Pick a card' : `${game.mode === 'coop' ? p.name : game.names[p.side]}: pick a card`);
+    handOut(d.hands[next], game.deck[next], net ? (d.hands[next][0].kind === 'super' ? 'Super card!' : 'Pick a card') : `${game.mode === 'coop' ? p.name : game.names[p.side]}: pick a card`);
   }
   function handOut(cards, levels, title) {
     $('cardsTitle').textContent = title; $('cardsText').textContent = `${game.score[0]} : ${game.score[1]}. First to ${game.goal} wins.${net ? ` You have ${PICK_TIME} seconds.` : ''}`;
@@ -213,9 +221,9 @@
   }
   function guestOffer(offer) {
     if (!game || !Array.isArray(offer) || offer[0] === net.dealt || !Array.isArray(offer[1]?.[net.me])) return;
-    const cards = offer[1][net.me].slice(0, 3).map(id => V.FRIENDS.find(c => c.id === id)).filter(Boolean).map(c => (V.SAYS[c.id] ? { ...c, text: V.SAYS[c.id] } : c));
+    const cards = offer[1][net.me].slice(0, 3).map(V.friendCard).filter(Boolean);
     net.dealt = offer[0]; phase = 'cards'; paused = false; T.reset(); held.clear(); banner(''); game.offer = cards;
-    if (cards.length) handOut(cards, game.levels, 'Pick a card'); else waitCards(null);
+    if (cards.length) handOut(cards, game.levels, cards[0].kind === 'super' ? 'Super card!' : 'Pick a card'); else waitCards(null);
   }
 
   function setPaused(on, auto = false) {
@@ -333,7 +341,7 @@
   function guestHear(m, w) {
     if (!game || game.round !== m.rd) {
       const map = ALL[m.m] || MAPS[0];
-      game = { mode: 'net', waves: false, mini: net.mini, score: [0, 0], levels: {}, names: ['Red', 'Blue'], goal: net.goal || 5, round: m.rd, map };
+      game = { mode: 'net', waves: false, mini: net.mini, score: [0, 0], levels: {}, names: ['Red', 'Blue'], goal: net.goal || 5, deck: net.mini ? null : [], round: m.rd, map };
       world = S.createWorld({ rule: net.mini || (net.size === 1 ? 'duel' : 'team'), chaos: false, map, players: m.p.slice(0, 4).map((a, i) => ({ side: a[0] ? 1 : 0, name: i === net.me ? 'You' : 'P' + (i + 1) })) });
       dress(); P.reset(world, map); phase = 'guest'; paused = false; show(null); resize();
     }

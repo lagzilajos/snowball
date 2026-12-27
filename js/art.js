@@ -27,6 +27,19 @@
     giant: ['...wwwwww...', '..wwwwwwww..', '.wwwwwwwwwl.', 'wwxxwwwwxxwl', 'wwwxxwwxxwwl', 'wwwwwwwwwwwl', 'wwwwxxxxwwll', '.wwxwwwwxwl.', '..wwwwwwll..', '...llllll...'],
     wall: ['iiiiiIiiiiii', 'iwwiiIiwwiii', 'iiiiiIiiiiii', 'IIIIIIIIIIII', 'iiIiiiiiiIii', 'iiIiwwiiiIwi', 'iiIiiiiiiIii', 'IIIIIIIIIIII', 'iiiiiIiiiiii', 'iwwiiIiwwiii', 'iiiiiIiiiiii'],
     dig: ['....nnnn....', '....n..n....', '.....nn.....', '.....nn.....', '.....nn.....', '.....nn.....', '...ggggGG...', '...gwggGG...', '...gwggGG...', '...ggggGG...', '....ggGG....', '.....gG.....'],
+    // super cards
+    superthrow: ['.r..........', 'rr.oo..www..', '..oyyywwwww.', 'rroyywwwwwww', '.oyyywwwwwww', 'rroyywwwwwwl', '..oyyywwwwl.', 'rr.oo..lll..', '.r..........'],
+    avalanche: ['.........www', '...ww...wwww', '..wwww.wwwwl', '..wwwl.wwwll', 'www.l.wwwll.', 'wwwwwwwwwwww', 'wlwwwlwwwwlw', 'IiiwwwwiiwwI', '.IIiiiIIiiI.', '...II...II..'],
+    storm: ['.w...w...w..', 'www.www.www.', '.l...l...l..', '...w...w...w', '..www.www.ww', '...l...l...l', '.w...w...w..', 'www.www.www.', '.l...l...l..', 'nn.N...nn.Nn', 'NN...n...NN.'],
+    bolt: ['.....yyyy...', '....yyyy....', '...yyyy.....', '..yyyyyyy...', '.....yyyo...', '....yyyo....', '...yyyo.....', '..yyyo......', '..yyo.......', '..yo........', '..o.........'],
+    meteor: ['oo..........', '.ooo........', '..yooo......', '...yyoorr...', '....yyrrryss', '.....RRRRyss', 'w.........w.', '.w..w..w.w..', '..w.ww.ww..w', 'llllllllllll'],
+    machine: ['..w..w..w...', '.w..w..w....', '..rrrrrrr...', '..rwwwwwr...', '..rwwwwwr.gg', '..rrrrrrrrgG', '..ryyrrrr...', '..rRRRRRr...', '.xx.....xx..', '.xx.....xx..'],
+    fortress: ['ii.ii..ii.ii', 'ii.ii..ii.ii', 'iiiii..iiiii', 'IiiiIiiIiiiI', 'iiwiiiiiwiii', 'IIIIIIIIIIII', 'iwiiIiiIiiwi', 'iiiixxxxiiii', 'IIIIxxxxIIII', 'iiiixxxxiiii'],
+    snowmagnet: ['.rrr....rrr.', '.rrr....rrr.', '.rrr....rrr.', '.rrR....rrR.', '.rrrr..rrrR.', '..rrrrrrrR..', '...rrrrRR...', '............', '.ww..ww..ww.', '.wl..wl..wl.'],
+    fireheart: ['.....o......', '..o.oo..o...', '..oooyoooo..', '.rryyrryyrr.', 'rrwwrrrrrrrr', 'rrwrrrrrrrrr', '.rrrrrrrrrR.', '..rrrrrrrR..', '...rrrrrR...', '....rrRR....', '.....RR.....'],
+    armor: ['....nnnn....', '...nxnnxn...', '...nnrrnn...', '....nnnn....', 'gGnnnnnnnngG', 'gG.nwyywn.gG', 'gg.nnnnnn.gg', '...nwyywn...', '...nnnnnn...', '..nnn..nnn..', '..NNN..NNN..'],
+    fireworks: ['.....y......', '.r...y...u..', '..r..y..u...', '...r.y.u....', '.....w......', 'ooooww.wwvvv', '.....w......', '...u.y.r....', '..u..y..r...', '.u...y...r..'],
+    knight: ['.....rr.....', '....rr......', '...gggggg...', '..gwggggGG..', '..ggggggGG..', '..xxxxxxxx..', '..gggxggGG..', '..ggxgxgGG..', '...gggggG...', '.iiiIiiIiii.', '..iiiiiiii..'],
   };
   const HEART = ['.rr...rr.', 'rwwr.rrrr', 'rwrrrrrrr', 'rrrrrrrrR', '.rrrrrrR.', '..rrrrR..', '...rrR...', '....R....'];
   const EMPTY = HEART.map(row => row.replace(/[rw]/g, 'd').replace(/R/g, 'D'));
