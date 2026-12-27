@@ -21,7 +21,10 @@
   const LIVE = ['ready', 'play', 'end', 'guest'];
 
   // ---------- screens ----------
+  // An iPhone can keep the hidden code box active, and then fast taps bring up Paste and the magnifier. Switched off, it cannot be active.
+  function codeBoxOn(on) { const box = $('codeInput'); if (!on) box.blur(); box.disabled = !on; }
   function show(id) {
+    if (id !== 'lobby') codeBoxOn(false);
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
     document.body.classList.toggle('atmenu', id === 'menu' || (['arenas', 'lobby', 'install'].includes(id) && !game));
     document.body.classList.toggle('mouseaim', !id && !!game && (game.solo || !!net));
@@ -189,7 +192,7 @@
     $('codeBox').hidden = !o.code; $('codeBox').textContent = o.code || '';
     $('joinForm').hidden = !o.ask; $('startBtn').hidden = !o.start; $('linkBtn').hidden = !o.link || !O.link(net.code); $('linkBtn').textContent = 'Copy the link'; $('seats').hidden = !o.seats;
     if (o.seats) $('seats').innerHTML = Array.from({ length: net.size * 2 }, (_, i) => `<span class="seat ${i % 2 ? 'blue' : 'red'} ${net.slots[i] ? 'on' : ''}">${P.face(i % 2)}<b>${net.slots[i] ? (i === net.me ? 'You' : 'Player ' + (i + 1)) : net.size === 1 ? 'Waiting...' : 'Bot'}</b></span>`).join('');
-    if (o.ask) $('codeInput').focus(); else $('codeInput').blur(); if (!o.ask && o.start) $('startBtn').focus();
+    codeBoxOn(!!o.ask); if (o.ask) $('codeInput').focus(); else if (o.start) $('startBtn').focus();
   }
   const NOPE = { offline: "Online needs the shared Claude page. Open the game's claude.ai link while signed in, and invite your friends to it.", other: "Couldn't connect. Check your internet and try again. Some school or work networks block online play.", blocked: "The two phones can't reach each other. This happens on mobile data. Get on the same Wi-Fi, or one of you turns on a hotspot and the other joins it. Then try again." };
   const failed = e => { if (!net || e?.message === 'cancelled') return; net = null; O.leave(); lobby('No connection', NOPE[e?.message] || NOPE.other); };
