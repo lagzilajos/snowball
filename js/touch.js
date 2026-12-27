@@ -88,6 +88,16 @@
   }, { passive: false });
   document.addEventListener('touchcancel', dropTap);
 
+  // Fast tapping must never bring up the phone's own Select, Copy and Paste bubble. Only the box for the code keeps it.
+  const typing = el => !!el?.closest?.('input, textarea, a');
+  for (const t of ['touchstart', 'touchend']) document.addEventListener(t, e => {
+    if (typing(e.target)) return;
+    if (t === 'touchstart' && !e.target.closest?.('button') && typing(document.activeElement)) document.activeElement.blur(); // a tap beside the box still closes the keyboard
+    if (e.cancelable && !(t === 'touchstart' && e.target.closest?.('.toolong'))) e.preventDefault(); // a tiny window must still scroll
+  }, { passive: false });
+  document.addEventListener('selectstart', e => { const el = e.target.nodeType === 3 ? e.target.parentElement : e.target; if (on && !typing(el)) e.preventDefault(); });
+  document.addEventListener('contextmenu', e => { if (on && !typing(e.target)) e.preventDefault(); });
+
   // Use whatever the player touched last: the screen, or a mouse and keyboard.
   addEventListener('pointerdown', e => { const now = e.pointerType === 'touch'; if (now !== on) { on = now; sync(); } }, true);
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || !/^(Key|Arrow|Space)/.test(e.code)) return; if (!keys) { keys = true; root.Menu?.refresh(); } if (on) { on = false; reset(); sync(); } }, true);

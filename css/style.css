@@ -196,3 +196,4 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 @media (max-height: 480px) { #install .box { width: min(640px, 100%); } #install ol { font-size: 20px; gap: 6px; } }
 #fillTip { display: none; } .short.atmenu #fillTip { display: block; position: absolute; z-index: 1; left: 0; top: 10px; width: 176px; margin: 0; padding: 5px 9px 8px; font-size: 18px; line-height: 1.05; text-align: center; color: var(--ink); background: var(--sun); box-shadow: var(--frame); pointer-events: none; }
 .short.atmenu { background: #163866; } .short.atmenu #stage { background: #0f3d37; } /* the empty strip takes the colour of the menu */
+.touch, .touch * { -webkit-user-select: none; user-select: none; } .touch input, .touch textarea { -webkit-user-select: text; user-select: text; } .touch img { -webkit-touch-callout: none; pointer-events: none; }
