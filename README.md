@@ -41,4 +41,8 @@ Tests: `node --test`
 
 ## License
 
-All rights reserved. You are welcome to play and to read the code, but ask for permission before you use it: see [LICENSE](LICENSE).
+Copyright (c) 2026 lagzilajos
+
+Snow Attack is free software under the GNU General Public License, version 3: see [LICENSE](LICENSE). You may use, change and share it, but keep the copyright notice, and share your own version under the same license with its source code. It comes without any warranty.
+
+PeerJS, in `js/vendor`, was made by other people and has its own MIT license: see [peerjs.LICENSE.txt](js/vendor/peerjs.LICENSE.txt).
