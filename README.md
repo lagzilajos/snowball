@@ -38,3 +38,7 @@ Three maps, each with hideouts. Capture the flag has four more of its own (Icy r
 - `js/art.js`: the card and menu pictures, drawn with letters
 
 Tests: `node --test`
+
+## License
+
+All rights reserved. You are welcome to play and to read the code, but ask for permission before you use it: see [LICENSE](LICENSE).

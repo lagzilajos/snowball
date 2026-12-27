@@ -1,0 +1,23 @@
+Snow Attack License
+Copyright (c) 2026 lagzilajos. All rights reserved.
+
+You may:
+- play the game for free on its official website, and share links to it;
+- look at the source code in this repository to see how it works;
+- use the rights that GitHub's Terms of Service give to every user of a
+  public repository, such as viewing it and forking it on GitHub.
+
+Without written permission from the copyright holder you may not:
+- copy, change or reuse the code, the art or the sounds in another project;
+- publish, host or share your own copy or a changed version of the game;
+- sell the game or any part of it, or make money with it.
+
+To ask for permission, open an issue at
+https://github.com/lagzilajos/snowball/issues
+
+The game is provided "as is", without warranty of any kind. To the extent the
+law allows, the copyright holder is not liable for any damage that comes from
+using it.
+
+Exception: PeerJS, in js/vendor, was made by other people. It is not covered by
+this license but by its own MIT license, in js/vendor/peerjs.LICENSE.txt.
