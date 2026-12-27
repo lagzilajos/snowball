@@ -1,7 +1,7 @@
 // Phone and tablet controls: a stick that appears under your left thumb, and four buttons on the right.
 (function (root) {
-  const $ = id => document.getElementById(id), REACH = 32, DRAG = 48, AIM_FROM = 18, SHORTEST = 100;
-  const stick = { x: 0, y: 0, id: null, ox: 0, oy: 0, cx: 0, cy: 0 }, lift = [], held = {}, timers = {};
+  const $ = id => document.getElementById(id), REACH = 32, AIM_FROM = 18, SHORTEST = 100;
+  const stick = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, lift = [], held = {}, timers = {};
   let aim = null, aimTimer = 0, on = matchMedia('(pointer: coarse)').matches, keys = false;
   const pad = $('pad'), zone = $('stickZone'), base = $('stick'), nub = $('nub'), sync = () => document.body.classList.toggle('touch', on);
 
@@ -17,17 +17,15 @@
   function grab(e) {
     try { zone.setPointerCapture(e.pointerId); } catch { /* that finger is already gone */ }
     base.style.transform = nub.style.transform = ''; const r = base.getBoundingClientRect(), field = $('field').getBoundingClientRect(), x = e.clientX, y = e.clientY;
-    Object.assign(stick, { x: 0, y: 0, id: e.pointerId, ox: x, oy: y, cx: r.left + r.width / 2, cy: r.top + r.height / 2 });
+    Object.assign(stick, { x: 0, y: 0, id: e.pointerId, ox: x, oy: y });
     base.classList.add('live'); base.classList.toggle('over', x + r.width / 2 > field.left && y - r.height / 2 < field.bottom); // see-through on top of the field
-    place();
+    base.style.transform = `translate(${x - r.left - r.width / 2}px, ${y - r.top - r.height / 2}px)`; // and stays right there until you let go
   }
-  const place = () => { base.style.transform = `translate(${stick.ox - stick.cx}px, ${stick.oy - stick.cy}px)`; };
   zone.addEventListener('pointerdown', e => { e.preventDefault(); grab(e); });
   zone.addEventListener('pointermove', e => {
     if (stick.id === null && e.pointerType === 'touch') grab(e); // still holding on after a pause or the cards
     if (e.pointerId !== stick.id) return;
     let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const d = Math.hypot(dx, dy) || 1;
-    if (d > DRAG) { stick.ox += dx * (1 - DRAG / d); stick.oy += dy * (1 - DRAG / d); place(); } // a far thumb pulls the stick along, so turning back works at once
     const push = d < 8 ? 0 : Math.min(1, d / 32), far = Math.min(d, REACH); dx /= d; dy /= d;
     stick.x = dx * push; stick.y = dy * push;
     nub.style.transform = `translate(${dx * far}px, ${dy * far}px)`;

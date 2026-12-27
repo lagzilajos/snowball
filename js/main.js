@@ -29,10 +29,12 @@
   function show(id) {
     if (id !== 'lobby') codeBoxOn(false);
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
-    document.body.classList.toggle('atmenu', id === 'menu' || (['arenas', 'maps', 'rules', 'lobby', 'install'].includes(id) && !game));
+    document.body.classList.toggle('atmenu', id === 'menu' || (['arenas', 'maps', 'rules', 'lobby', 'install', 'help'].includes(id) && !game));
+    document.body.classList.toggle('ingame', !!game && (game.solo || !!net)); // on a phone the field keeps its place behind the pause screen and the cards
     document.body.classList.toggle('mouseaim', !id && !!game && (game.solo || !!net));
     $('pauseBtn').hidden = !game || phase === 'menu' || phase === 'over' || id === 'lobby';
     if (id && !T.active()) $(id).querySelector('button')?.focus({ preventScroll: true });
+    resize();
   }
   function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!' || text === 'New map in 3!' || ALL.some(m => m.name === text)); if (text !== $('bannerText').textContent) { $('bannerText').textContent = text; $('bannerText').style.animation = 'none'; void $('bannerText').offsetWidth; $('bannerText').style.animation = ''; } $('bannerSmall').textContent = small; }
   const owned = () => V.ALL.filter(c => game?.levels[c.id]).map(c => `<span class="own k-${c.kind}" title="${c.name}">${A.card(c.id)}<b>${game.levels[c.id]}</b></span>`).join('');
@@ -488,7 +490,7 @@
   function fit() {
     const el = document.querySelector('.screen:not([hidden])'); if (!el) return;
     const tooTall = () => { const css = getComputedStyle(el), kids = [...el.children].filter(k => k.offsetHeight), a = kids[0], z = kids[kids.length - 1]; return a && z.offsetTop + z.offsetHeight - a.offsetTop + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) > el.clientHeight + 1; };
-    let zoom = 1; el.style.zoom = ''; el.classList.remove('toolong');
+    let zoom = T.active() && el.querySelector('.box') ? 1.3 : 1; el.style.zoom = zoom === 1 ? '' : zoom; el.classList.remove('toolong');
     while (tooTall() && zoom > 0.5) { zoom = Math.round((zoom - 0.03) * 100) / 100; el.style.zoom = zoom; }
     if (tooTall()) el.classList.add('toolong'); // a tiny window: better to scroll than to be unreadable
     if (el.id === 'menu') window.Menu.lines();
@@ -500,7 +502,7 @@
   addEventListener('focusout', () => scrollTo(0, 0)); // phones push the page up for their keyboard
   function resize() {
     fit();
-    const box = $('stage').getBoundingClientRect(), css = getComputedStyle($('stage')), side = (parseFloat(css.paddingLeft) || 0) + (parseFloat(css.paddingRight) || 0), w = Math.max(1, Math.min(box.width - side, (box.height * S.W) / S.H)), dpr = Math.min(2, devicePixelRatio || 1);
+    const box = $('stage').getBoundingClientRect(), css = getComputedStyle($('stage')), side = (parseFloat(css.paddingLeft) || 0) + (parseFloat(css.paddingRight) || 0), full = (box.height * S.W) / S.H, w = Math.max(1, document.body.classList.contains('atmenu') ? Math.max(box.width, full) : Math.min(box.width - side, full)), dpr = Math.min(2, devicePixelRatio || 1);
     canvas.style.width = w + 'px'; canvas.style.height = (w * S.H) / S.W + 'px';
     $('board').style.left = canvas.offsetLeft + w / 2 + 'px'; $('board').style.top = canvas.offsetTop + 'px';
     const px = 320 * Math.max(1, Math.ceil((w * dpr) / 320)); if (canvas.width !== px) { canvas.width = px; canvas.height = Math.round((px * S.H) / S.W); }

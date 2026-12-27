@@ -5,6 +5,7 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
+:root { --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
 html, body { height: 100%; overscroll-behavior: none; } html { overflow: hidden; }
 body { margin: 0; display: flex; flex-direction: column; background: #0f3d37; color: #fff; font: 400 21px/1.2 "Jersey 10", monospace; overflow: hidden; }
 h1, h2, b, strong, em, th, small { font-weight: 400; font-style: normal; }
@@ -116,7 +117,7 @@ tr > th:first-child { text-align: left; } tbody th { font-size: 23px; } th small
 @media (max-width: 640px) and (min-height: 481px) { .bar { flex-wrap: wrap; gap: 12px; padding: 12px; } .bar > b { display: none; } .bar button.quiet { flex: 1; } .col { gap: 10px; } .node { padding: 8px 6px; } .node:not(.leaf) { padding-bottom: 22px; } .node b { font-size: 24px; } .node small { font-size: 17px; } .figs svg { width: 22px; } .figs { height: 34px; } .figs svg[viewBox="0 0 7 7"] { width: 10px; margin: 0 2px 14px; } #codeBox, #codeInput { font-size: 56px; } }
 
 /* phones and tablets */
-html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; padding: var(--st) var(--sr) var(--sb) var(--sl); }
 .node.locked { opacity: .6; cursor: default; transform: none; }
 .touchhelp, #pad { display: none; } .touch .touchhelp { margin: 0; padding: 8px; display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; text-align: left; font-size: 23px; } .touchhelp dt { color: var(--sun); } .touchhelp dd { margin: 0; }
 .touch #help table, .touch .foot kbd { display: none; }
@@ -132,9 +133,9 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 #pad.empty [data-pad=throw] { opacity: .5; } #pad.empty [data-pad=scoop] { background: #14808f; box-shadow: 0 -4px 0 #fff, 0 4px 0 #fff, -4px 0 0 #fff, 4px 0 0 #fff; }
 #buttons .aiming::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; background: var(--red); box-shadow: 0 0 0 4px var(--ink); transform: rotate(var(--aim)) translateX(66px); }
 #turn { position: absolute; left: 0; right: 0; margin: 0; padding: 0 16px; top: calc(100vw * 9 / 16 + 16px); text-align: center; font-size: 21px; color: #9fd0c5; pointer-events: none; display: none; }
-@media (orientation: portrait) { .touch.mouseaim #stage { place-items: start center; } .touch.mouseaim #banner { bottom: auto; height: calc(100vw * 9 / 16); } .touch.mouseaim #turn { display: block; } .touch.mouseaim #banner strong { font-size: 15vw; } body { --left: 150px; } #stick { bottom: 70px; } #buttons { bottom: 40px; } }
+@media (orientation: portrait) { .touch.ingame #stage { place-items: start center; } .touch.ingame #banner { bottom: auto; height: calc(100vw * 9 / 16); } .touch.mouseaim #turn { display: block; } .touch.ingame #banner strong { font-size: 15vw; } body { --left: 150px; } #stick { bottom: 70px; } #buttons { bottom: 40px; } }
 @media (max-height: 480px) {
-  .touch.mouseaim header { position: absolute; z-index: 2; left: env(safe-area-inset-left); right: env(safe-area-inset-right); min-height: 0; } .touch.mouseaim nav button, .touch.mouseaim .tag { opacity: .92; }
+  .touch.ingame header { position: absolute; z-index: 2; left: var(--sl); right: var(--sr); min-height: 0; } .touch.ingame nav button, .touch.ingame .tag { opacity: .92; }
   header { min-height: 52px; padding: 7px 12px; } .tag { padding: 3px 12px 5px; font-size: 24px; } nav button { min-height: 44px; }
   .screen { padding: 10px 14px; gap: 10px; } h1 { font-size: 46px; margin: 0; } h2, .box h2 { font-size: 36px; margin-bottom: 6px; } h1, h2 { text-shadow: var(--outline), 0 5px 0 var(--red), 0 8px 0 var(--ink); }
   #tree { flex: none; min-height: 190px; } #tree, #treeCols { gap: 38px; }
@@ -146,16 +147,16 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 }
 @media (max-width: 560px) { .touch #menu .bar { margin-bottom: 8px; } }
 @media (orientation: landscape) { /* the buttons get their own strip, so they never hide an opponent */
-  body { --left: max(106px, calc(env(safe-area-inset-left) + 52px)); --right: max(204px, calc(env(safe-area-inset-right) + 196px)); }
-  .touch.mouseaim { padding-left: 0; padding-right: 0; } .touch.mouseaim #stage { padding: 0 var(--right) 0 var(--left); } .touch.mouseaim #banner { left: var(--left); right: var(--right); }
-  #buttons { right: max(16px, env(safe-area-inset-right)); }
+  body { --left: max(106px, calc(var(--sl) + 52px)); --right: max(204px, calc(var(--sr) + 196px)); }
+  .touch.ingame { padding-left: 0; padding-right: 0; } .touch.ingame #stage { padding: 0 var(--right) 0 var(--left); } .touch.ingame #banner { left: var(--left); right: var(--right); }
+  #buttons { right: max(16px, var(--sr)); }
 }
 @media (max-height: 480px) {
   .touch #help > p { display: none; } #over [data-do=again][hidden] + button { grid-column: 1 / -1; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
-  body { --right: max(158px, calc(env(safe-area-inset-right) + 128px)); }
-  #buttons { right: max(10px, calc(env(safe-area-inset-right) - 22px)); bottom: 14px; grid-template-columns: 62px 68px; gap: 12px; } #buttons button { width: 62px; height: 62px; font-size: 18px; } #buttons [data-pad=throw] { width: 68px; height: 78px; font-size: 21px; } #buttons i svg { max-width: 46px; height: 28px; } #buttons i { height: 30px; }
+  body { --right: max(158px, calc(var(--sr) + 128px)); }
+  #buttons { right: max(10px, calc(var(--sr) - 22px)); bottom: 14px; grid-template-columns: 62px 68px; gap: 12px; } #buttons button { width: 62px; height: 62px; font-size: 18px; } #buttons [data-pad=throw] { width: 68px; height: 78px; font-size: 21px; } #buttons i svg { max-width: 46px; height: 28px; } #buttons i { height: 30px; }
 }
 @media (orientation: landscape) and (max-width: 760px) {
   #tree, #treeCols { gap: 30px; } .node { width: 146px; padding-inline: 8px; } .node b { font-size: 22px; } .node small { font-size: 15px; }
@@ -211,3 +212,13 @@ html { -webkit-text-size-adjust: 100%; } body { touch-action: manipulation; -web
 .hearts b { align-self: center; margin: 0 4px 0 6px; font-size: 24px; font-weight: 400; }
 @media (max-height: 480px) { #mapBtn { padding: 3px 12px 6px 4px; } #mapBtn img, #mapBtn i { width: 62px; } #mapBtn small { display: none; } #arenaRow { grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 800px; } }
 @media (max-width: 640px) and (min-height: 481px) { #mapRow { grid-template-columns: repeat(3, minmax(0, 1fr)); } #mapBtn { flex: 1 1 100%; justify-content: center; } #seats.many { grid-template-columns: 1fr 1fr; } }
+
+/* the match behind the menu fills the whole window */
+.atmenu #field { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+/* phones: every screen covers the whole display, and the field behind it does not move */
+.touch.atmenu { padding: 0; } .touch.atmenu header { top: var(--st); right: var(--sr); }
+.touch .screen { position: fixed; z-index: 1; padding: max(10px, var(--st)) max(14px, var(--sr)) max(10px, var(--sb)) max(14px, var(--sl)); }
+.touch.ingame header { z-index: 2; } .touch.ingame:not(.mouseaim) :is(#hudLeft, #hudMid, #board, #pauseBtn, #banner) { visibility: hidden; }
+/* only the menu has the sound button there; on other screens it would sit on top of the title */
+.touch:has(.screen:not(#menu, [hidden])) nav { visibility: hidden; }
+@media (orientation: landscape) and (max-height: 480px) { .touch .start .col { gap: 5vw; } .touch .start .node { width: min(290px, 34vw); min-height: 42vh; } .touch .start .node b { font-size: 46px; } .touch .start .figs { height: 74px; } .touch .start .figs svg { width: 48px; } .touch .start .figs svg[viewBox="0 0 7 7"] { width: 22px; } .touch #menu:has(.start) h1 { font-size: 54px; } }
