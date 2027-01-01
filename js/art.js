@@ -41,6 +41,16 @@
     fireworks: ['.....y......', '.r...y...u..', '..r..y..u...', '...r.y.u....', '.....w......', 'ooooww.wwvvv', '.....w......', '...u.y.r....', '..u..y..r...', '.u...y...r..'],
     knight: ['.....rr.....', '....rr......', '...gggggg...', '..gwggggGG..', '..ggggggGG..', '..xxxxxxxx..', '..gggxggGG..', '..ggxgxgGG..', '...gggggG...', '.iiiIiiIiii.', '..iiiiiiii..'],
   };
+  // The other super cards look like the card they come from, in new colours and with a star.
+  const SHINE = { rapid: ['charge', { w: 'y', g: 'o', G: 'n' }], mega: ['size', { w: 'i', l: 'I' }], drill: ['hard', { w: 'y', l: 'o', y: 'r' }], ninja: ['dashCd', { r: 'd', R: 'x', N: 'r', w: 'g' }], rocket: ['dashLen', { r: 'o', R: 'r', x: 'u' }], backpack: ['pocket', { u: 'v', U: 'V' }], plow: ['dig', { g: 'y', G: 'o', n: 'r' }],
+    mine: ['early', { w: 'i', l: 'I', n: 'N' }], soup: ['regen', { y: 'r', o: 'y' }], yeticoat: ['coat', { u: 'w', U: 'l', y: 'I' }], eagle: ['homing', { r: 'u', o: 'r' }], hammer: ['power', { w: 'i', l: 'I', y: 'u' }], squad: ['buddy', { r: 'u', R: 'U', y: 'w' }] };
+  const STAR = ['..y..', 'yywyy', '.yyy.', '.y.y.'];
+  for (const [id, [from, swap]] of Object.entries(SHINE)) {
+    const rows = CARDS[from].map(row => [...row].map(ch => swap[ch] || ch)), wide = rows[0].length;
+    const all = [Array(wide + 2).fill('.'), ...rows.map(row => [...row, '.', '.'])];
+    STAR.forEach((line, y) => [...line].forEach((ch, x) => { if (ch !== '.') all[y][wide + 2 - STAR[0].length + x] = ch; }));
+    CARDS[id] = all.map(row => row.join(''));
+  }
   const HEART = ['.rr...rr.', 'rwwr.rrrr', 'rwrrrrrrr', 'rrrrrrrrR', '.rrrrrrR.', '..rrrrR..', '...rrR...', '....R....'];
   const EMPTY = HEART.map(row => row.replace(/[rw]/g, 'd').replace(/R/g, 'D'));
   const SOUND = ['...ww..w..', '..www...w.', 'wwwww.w..w', 'wwwww..w.w', 'wwwww..w.w', 'wwwww.w..w', '..www...w.', '...ww..w..'];

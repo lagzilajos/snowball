@@ -76,25 +76,40 @@
     { id: 'dig', kind: 'shovel', stat: 'Wall every', show: s => sec(s.wallCd), name: 'Mega shovel', text: 'Walls and piles 35% faster', max: 3, apply: s => { s.dig *= 0.65; s.wallCd *= 0.65; } },
   ];
 
-  // Super cards: get both cards of a pair to their top level and the super card comes up in the next pick.
+  // Every card has a stronger version, its super card. It comes up in the next pick when the card (`from`) is at its top level
+  // and you also own the card it needs (`needs`), at any level.
   const SUPERS = [
-    { id: 'superthrow', pair: ['arm', 'charge'], stat: 'Throw speed', show: (s, b) => part(s.throwSpeed, b.throwSpeed), name: 'Super throw', text: 'Full power in a blink, and even faster', apply: s => { s.throwSpeed *= 1.25; s.chargeTime *= 0.35; } },
-    { id: 'avalanche', pair: ['size', 'giant'], stat: 'Giant throws', show: s => (s.giantEvery === 2 ? 'every 2nd' : `every ${s.giantEvery}th`), name: 'Avalanche', text: 'Every second throw is a giant snowball', apply: s => { s.giantEvery = 2; } },
-    { id: 'storm', pair: ['split', 'hard'], stat: 'Per throw', show: s => String(1 + 2 * s.split), name: 'Snowstorm', text: 'A wide storm of snow that eats walls', apply: s => { s.split += 1; s.wallDmg += 2; } },
-    { id: 'bolt', pair: ['speed', 'dashCd'], stat: 'Run speed', show: (s, b) => part(s.speed, b.speed), name: 'Lightning feet', text: 'Run 20% faster, dive twice as often', apply: s => { s.speed *= 1.2; s.dashCd *= 0.5; s.getUp *= 0.6; } },
-    { id: 'meteor', pair: ['dashLen', 'diveBomb'], stat: 'Snowballs per dive', show: s => String(s.diveBalls), name: 'Meteor dive', text: 'Every landing is an explosion of snow', apply: add('diveBalls', 8) },
-    { id: 'machine', pair: ['scoop', 'pocket'], stat: 'A snowball every', show: s => (s.reload ? sec(s.reload) : 'never'), name: 'Snow machine', text: 'Your pockets fill up by themselves', apply: s => { s.reload = 1.2; } },
-    { id: 'fortress', pair: ['wall', 'dig'], stat: 'Hits per brick', show: s => String(s.wallHp), name: 'Ice fortress', text: 'Walls twice as tough, twice as often', apply: s => { s.wallHp *= 2; s.wallCd *= 0.5; } },
-    { id: 'snowmagnet', pair: ['magnet', 'early'], stat: 'Snowballs per dive', show: s => (s.diveScoop > 9 ? 'all' : String(s.diveScoop)), name: 'Snow magnet', text: 'One dive fills all your pockets', apply: add('diveScoop', 9) },
-    { id: 'fireheart', pair: ['heart', 'regen'], stat: 'Hearts', show: s => String(s.maxHearts), name: 'Heart of fire', text: 'Two more hearts, and they heal twice as fast', apply: s => { s.maxHearts += 2; s.regen *= 0.5; }, hearts: 2 },
-    { id: 'armor', pair: ['cookie', 'coat'], stat: 'A heart every', show: s => `${s.snackEvery} hits`, name: 'Ginger armor', text: 'Every 2 hits give a heart, and you stay safe longer', apply: s => { s.snackEvery = 2; s.safe += 1; } },
-    { id: 'fireworks', pair: ['homing', 'bomb'], stat: 'Pieces', show: s => String(s.bomb ? 1 + s.bomb * 3 : 0), name: 'Fireworks', text: 'Snowballs hunt bots down and burst wide', apply: s => { s.homing += 2; s.bomb += 1; } },
-    { id: 'knight', pair: ['power', 'bubble'], stat: 'Free hits per wave', show: s => String(s.shield), name: 'Frost knight', text: 'Two more free hits, and you hit even harder', apply: s => { s.dmg += 1; s.shield += 2; } },
+    { id: 'superthrow', from: 'arm', needs: 'charge', stat: 'Throw speed', show: (s, b) => part(s.throwSpeed, b.throwSpeed), name: 'Super throw', text: 'Full power in a blink, and even faster', apply: s => { s.throwSpeed *= 1.25; s.chargeTime *= 0.35; } },
+    { id: 'avalanche', from: 'giant', needs: 'size', stat: 'Giant throws', show: s => (s.giantEvery === 2 ? 'every 2nd' : `every ${s.giantEvery}th`), name: 'Avalanche', text: 'Every second throw is a giant snowball', apply: s => { s.giantEvery = 2; } },
+    { id: 'storm', from: 'split', needs: 'hard', stat: 'Per throw', show: s => String(1 + 2 * s.split), name: 'Snowstorm', text: 'A wide storm of snow that eats walls', apply: s => { s.split += 1; s.wallDmg += 2; } },
+    { id: 'bolt', from: 'speed', needs: 'dashCd', stat: 'Run speed', show: (s, b) => part(s.speed, b.speed), name: 'Lightning feet', text: 'Run 20% faster, dive twice as often', apply: s => { s.speed *= 1.2; s.dashCd *= 0.5; s.getUp *= 0.6; } },
+    { id: 'meteor', from: 'diveBomb', needs: 'dashLen', stat: 'Snowballs per dive', show: s => String(s.diveBalls), name: 'Meteor dive', text: 'Every landing is an explosion of snow', apply: add('diveBalls', 8) },
+    { id: 'machine', from: 'scoop', needs: 'pocket', stat: 'A snowball every', show: s => (s.reload ? sec(s.reload) : 'never'), name: 'Snow machine', text: 'Your pockets fill up by themselves', apply: s => { s.reload = 1.2; } },
+    { id: 'fortress', from: 'wall', needs: 'dig', stat: 'Hits per brick', show: s => String(s.wallHp), name: 'Ice fortress', text: 'Walls twice as tough, twice as often', apply: s => { s.wallHp *= 2; s.wallCd *= 0.5; } },
+    { id: 'snowmagnet', from: 'magnet', needs: 'early', stat: 'Snowballs per dive', show: s => (s.diveScoop > 9 ? 'all' : String(s.diveScoop)), name: 'Snow magnet', text: 'One dive fills all your pockets', apply: add('diveScoop', 9) },
+    { id: 'fireheart', from: 'heart', needs: 'regen', stat: 'Hearts', show: s => String(s.maxHearts), name: 'Heart of fire', text: 'Two more hearts, and they heal twice as fast', apply: s => { s.maxHearts += 2; s.regen *= 0.5; }, hearts: 2 },
+    { id: 'armor', from: 'cookie', needs: 'coat', stat: 'A heart every', show: s => `${s.snackEvery} hits`, name: 'Ginger armor', text: 'Every 2 hits give a heart, and you stay safe longer', apply: s => { s.snackEvery = 2; s.safe += 1; } },
+    { id: 'fireworks', from: 'bomb', needs: 'homing', stat: 'Pieces', show: s => String(s.bomb ? 1 + s.bomb * 3 : 0), name: 'Fireworks', text: 'Snowballs hunt bots down and burst wide', apply: s => { s.homing += 2; s.bomb += 1; } },
+    { id: 'knight', from: 'bubble', needs: 'power', stat: 'Free hits per wave', show: s => String(s.shield), name: 'Frost knight', text: 'Two more free hits, and you hit even harder', apply: s => { s.dmg += 1; s.shield += 2; } },
+    { id: 'rapid', from: 'charge', needs: 'arm', stat: 'Full wind-up', show: s => sec(s.chargeTime), name: 'Rapid fire', text: 'Almost no wind-up, and one more snowball', apply: s => { s.chargeTime *= 0.3; s.pocket += 1; } },
+    { id: 'mega', from: 'size', needs: 'giant', stat: 'Snowball size', show: (s, b) => part(s.ballR, b.ballR), name: 'Mega snowballs', text: 'Every snowball is nearly a giant', apply: add('ballR', 5) },
+    { id: 'drill', from: 'hard', needs: 'split', stat: 'Wall damage', show: s => String(s.wallDmg), name: 'Ice drill', text: 'Drills through any wall, and flies faster', apply: s => { s.wallDmg += 3; s.throwSpeed *= 1.1; } },
+    { id: 'ninja', from: 'dashCd', needs: 'speed', stat: 'Dive every', show: s => sec(s.dashCd), name: 'Ninja feet', text: 'Dive again and again, up in a blink', apply: s => { s.dashCd *= 0.6; s.getUp *= 0.3; } },
+    { id: 'rocket', from: 'dashLen', needs: 'diveBomb', stat: 'Dive distance', show: (s, b) => part(s.dashSpeed, b.dashSpeed), name: 'Rocket slide', text: 'Dive 30% farther, and a bit more often', apply: s => { s.dashSpeed *= 1.3; s.dashCd *= 0.85; } },
+    { id: 'backpack', from: 'pocket', needs: 'scoop', stat: 'Snowballs', show: s => String(s.pocket), name: 'Snow backpack', text: 'Carry 5 more snowballs', apply: add('pocket', 5) },
+    { id: 'plow', from: 'dig', needs: 'wall', stat: 'Wall every', show: s => sec(s.wallCd), name: 'Snow plow', text: 'Walls and piles twice as fast', apply: s => { s.dig *= 0.5; s.wallCd *= 0.5; } },
+    { id: 'mine', from: 'early', needs: 'magnet', stat: 'Snowball from a pile', show: s => sec(s.pileScoop), name: 'Snow mine', text: 'Grab snow from piles three times as fast', apply: s => { s.pileScoop *= 0.3; s.dig *= 0.7; } },
+    { id: 'soup', from: 'regen', needs: 'heart', stat: 'New heart every', show: s => sec(s.regen), name: 'Hot soup', text: 'Hearts come back more than twice as fast', apply: pct('regen', 0.4) },
+    { id: 'yeticoat', from: 'coat', needs: 'cookie', stat: 'Safe after a hit', show: s => sec(s.safe), name: 'Yeti coat', text: 'Safe much longer, and one free hit', apply: s => { s.safe += 1.5; s.shield += 1; } },
+    { id: 'eagle', from: 'homing', needs: 'bomb', stat: 'Steering', show: s => String(s.homing), name: 'Eagle eye', text: 'Snowballs hardly ever miss, and fly faster', apply: s => { s.homing += 2; s.throwSpeed *= 1.15; } },
+    { id: 'hammer', from: 'power', needs: 'bubble', stat: 'Hearts per hit', show: s => String(s.dmg), name: 'Ice hammer', text: 'Smashes bosses and walls', apply: s => { s.dmg += 2; s.wallDmg += 2; } },
+    { id: 'squad', from: 'buddy', needs: 'coat', stat: 'Helpers', show: s => String(s.buddies), name: 'Snow squad', text: 'Two more friendly bots', apply: add('buddies', 2) },
   ].map(c => ({ ...c, kind: 'super', max: 1 }));
   const ALL = [...CARDS, ...SUPERS], byId = id => ALL.find(c => c.id === id), SLOTS = { solo: 12, friends: 5 }; // how many different cards you can have; super cards are extra
-  const superOf = id => SUPERS.find(c => c.pair.includes(id)), partner = id => { const s = superOf(id); return s && byId(s.pair.find(x => x !== id)); };
+  const superOf = id => SUPERS.find(c => c.from === id), partner = id => byId(superOf(id)?.needs);
   const kinds = levels => CARDS.filter(c => levels[c.id]).length, topped = (levels, id) => (levels[id] || 0) >= byId(id).max;
-  const ready = levels => SUPERS.filter(c => !levels[c.id] && c.pair.every(id => topped(levels, id)));
+  const ready = levels => SUPERS.filter(c => !levels[c.id] && topped(levels, c.from) && levels[c.needs] > 0);
+  const unlocks = (levels, id) => { const had = ready(levels); return ready({ ...levels, [id]: (levels[id] || 0) + 1 }).filter(c => c.id !== id && !had.includes(c)); }; // what taking this card makes possible
   const open = (list, levels, slots) => { const full = kinds(levels) >= slots; return list.filter(c => !topped(levels, c.id) && (levels[c.id] || !full)); };
 
   // levels: {cardId: timesTaken}
@@ -125,8 +140,8 @@
     (all ? CARDS : FRIENDS).forEach(put); ready(out).forEach(put);
     return out;
   }
-  const friendCard = id => { const c = FRIENDS.find(o => o.id === id) || SUPERS.find(o => o.id === id && o.pair.every(x => FRIENDS.some(f => f.id === x))); return c && SAYS[id] ? { ...c, text: SAYS[id] } : c; };
+  const friendCard = id => { const c = FRIENDS.find(o => o.id === id) || SUPERS.find(o => o.id === id && [o.from, o.needs].every(x => FRIENDS.some(f => f.id === x))); return c && SAYS[id] ? { ...c, text: SAYS[id] } : c; };
 
-  const api = { BOSSES, FRIENDS, SAYS, SUPERS, ALL, SLOTS, kinds, topped, superOf, partner, friendCard, drawFriends, cleanLevels, botSkill, botStats, makeBot, flagBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
+  const api = { BOSSES, FRIENDS, SAYS, SUPERS, ALL, SLOTS, kinds, topped, ready, unlocks, byId, superOf, partner, friendCard, drawFriends, cleanLevels, botSkill, botStats, makeBot, flagBot, waveCount, waveLevel, bossFor, waveSpec, CARDS, drawCards, statsFor };
   if (typeof module !== 'undefined') module.exports = api; else root.Waves = api;
 })(this);

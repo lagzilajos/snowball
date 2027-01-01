@@ -2,7 +2,7 @@
 
 A chaotic 2D snowball fight. Open `index.html` in a browser, on a computer, phone or tablet. Nothing to install.
 
-- **Solo waves:** you against more and better bots, 3 hearts, an upgrade card after each wave, and a boss every 5th wave that pays out a gold card. You can own 12 different cards (5 in matches with friends). Get both cards of a pair to their top level and a super card comes up
+- **Solo waves:** you against more and better bots, 3 hearts, an upgrade card after each wave, and a boss every 5th wave that pays out a gold card. You can own 12 different cards (5 in matches with friends). Every card has a stronger version: bring the card to its top level, own the other card it needs, and its super card comes up. The cards and the pause screen show what goes together
 - **1v1:** two players on one keyboard, one hit wins the round. You choose how many points win (3, 5, 7 or 10) and whether everyone picks an upgrade card after each round. The same goes for team battles and online
 - **2 vs bots:** the same waves with a bot buddy
 - **Team battle (2v2, 3v3, 4v4):** two players on one keyboard against each other or together, with bots in the other places

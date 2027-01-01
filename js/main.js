@@ -37,7 +37,7 @@
     resize();
   }
   function banner(text, small = '') { $('banner').hidden = !text; $('banner').classList.toggle('top', text === 'Blizzard!' || text === 'New map in 3!' || ALL.some(m => m.name === text)); if (text !== $('bannerText').textContent) { $('bannerText').textContent = text; $('bannerText').style.animation = 'none'; void $('bannerText').offsetWidth; $('bannerText').style.animation = ''; } $('bannerSmall').textContent = small; }
-  const owned = () => V.ALL.filter(c => game?.levels[c.id]).map(c => `<span class="own k-${c.kind}" title="${c.name}">${A.card(c.id)}<b>${game.levels[c.id]}</b></span>`).join('');
+  const owned = () => V.ALL.filter(c => game?.levels[c.id]).map(c => `<span class="own k-${c.kind}" title="${c.name}">${A.card(c.id)}<b${c.kind !== 'super' && game.levels[c.id] >= c.max ? ' class="top"' : ''}>${c.kind === 'super' ? '★' : game.levels[c.id] >= c.max ? 'MAX' : game.levels[c.id]}</b></span>`).join('');
   function setHud(left, mid, board = '') {
     if (game.hud === left + mid + board) return;
     game.hud = left + mid + board; $('board').innerHTML = board; $('hudLeft').innerHTML = left; $('hudMid').innerHTML = mid;
@@ -168,12 +168,17 @@
     $('cardsText').textContent = nextUp();
     showCards(cards, game.levels);
   }
-  // Which card it belongs with, so you can work towards the super card.
+  // How to get the super card: this card at its top level, plus the other one.
+  const icon = (c, cls = '') => `<span class="mini k-${c.kind} ${cls}" title="${c.name}">${A.card(c.id)}</span>`;
   function pairSays(c, levels) {
-    const s = V.superOf(c.id), other = V.partner(c.id); if (!s || !other) return '';
-    const now = V.topped(levels, other.id) && (levels[c.id] || 0) + 1 >= c.max;
-    return `<span class="pair${now ? ' now' : ''}">${now ? `Unlocks ${s.name}!` : `Pairs with ${other.name}`}</span>`;
+    if (c.kind === 'super') return `<span class="pair">${icon(V.byId(c.from))}+${icon(V.byId(c.needs))}</span>`;
+    const now = V.unlocks(levels, c.id)[0], s = V.superOf(c.id), other = V.partner(c.id);
+    if (now) return `<span class="pair now">${icon(now)}Unlocks ${now.name}!</span>`;
+    if (game.deck && !game.waves && !V.friendCard(s.id)) return ''; // not in matches between friends
+    return `<span class="pair" role="img" aria-label="At the top level, with ${other.name}, you get ${s.name}"><em>MAX</em>+${icon(other, levels[other.id] ? 'got' : '')}<span>${other.name}</span>=${icon(s)}</span>`;
   }
+  // The pause screen: what you have, and how far every super card is.
+  const recipes = () => (game?.deck && !game.waves ? V.FRIENDS : V.CARDS).filter(c => game.levels[c.id] && !game.levels[V.superOf(c.id).id]).map(c => { const s = V.superOf(c.id), n = game.levels[c.id], other = V.partner(c.id), ok = [n >= c.max, !!game.levels[other.id]]; return `<span class="recipe${ok[0] && ok[1] ? ' done' : ''}" role="img" aria-label="${c.name} ${n} of ${c.max}, with ${other.name}, makes ${s.name}">${icon(c, ok[0] ? 'got' : '')}<b>${n}/${c.max}</b>+${icon(other, ok[1] ? 'got' : 'no')}=${icon(s)}</span>`; }).join('');
   const slots = levels => { const max = game.waves ? V.SLOTS.solo : V.SLOTS.friends, n = V.kinds(levels); return `<span class="slots${n >= max ? ' full' : ''}">${n} of ${max} cards</span>`; };
   function showCards(cards, levels) {
     $('cardRow').innerHTML = cards.map((c, i) => {
@@ -247,7 +252,7 @@
     T.reset(); paused = on; held.clear(); mouse.left = mouse.right = false;
     if (!on) return show(null);
     $('pausedTitle').textContent = net ? 'Still playing!' : 'Paused'; $('restartBtn').hidden = !!net;
-    $('pausedOwn').innerHTML = owned(); show('paused');
+    $('pausedOwn').innerHTML = owned(); $('pausedNext').innerHTML = recipes(); show('paused');
   }
   function toMenu() {
     if (net) { O.leave(); net = null; }

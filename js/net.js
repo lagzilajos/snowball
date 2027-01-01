@@ -47,7 +47,7 @@
       const p = w.players[i], first = p.tx === undefined;
       p.tx = num(a[1]); p.ty = num(a[2]); p.sx = num(a[3]); p.sy = num(a[4]);
       if (first || Math.hypot(p.tx - p.x, p.ty - p.y) > 150) { p.off = null; if (p.past) p.past = []; p.x = p.tx; p.y = p.ty; }
-      p.vx = p.sx; p.vy = p.sy; p.face = num(a[5]); p.ammo = num(a[6], 0, 9); p.giant = !!a[7]; p.charging = !!a[8]; p.charge = num(a[9], 0, 1); p.action = ACTIONS[a[10]] || '';
+      p.vx = p.sx; p.vy = p.sy; p.face = num(a[5]); p.ammo = num(a[6], 0, 20); p.giant = !!a[7]; p.charging = !!a[8]; p.charge = num(a[9], 0, 1); p.action = ACTIONS[a[10]] || '';
       p.dashT = num(a[11], 0, 1); p.proneT = num(a[12], 0, 1); p.dashCd = num(a[13], 0, 9); p.inv = num(a[14], 0, 9); p.dx = num(a[15], -1, 1); p.dy = num(a[16], -1, 1);
       p.down = !!a[17]; p.out = !!a[18]; p.reviveT = num(a[19], 0, 9); p.kind = a[20] ? 'human' : 'bot';
     });
